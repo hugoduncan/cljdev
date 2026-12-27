@@ -22,4 +22,4 @@ Unknown: the result that satisfies this requirement. Open question: is it fewer 
 
 ## Relationships
 
-- Depends on: [CLJDEV-Q1@1 — LLM Tokens per Task](../qualities/CLJDEV-Q1-llm-tokens-per-task.md)
+- Depends on: [CLJDEV-Q1@2 — LLM Tokens per Task](../qualities/CLJDEV-Q1-llm-tokens-per-task.md)
