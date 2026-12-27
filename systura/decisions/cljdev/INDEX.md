@@ -11,6 +11,7 @@ repository. The definitions are authoritative; this page is navigation.
 ## Qualities
 
 - [CLJDEV-Q1 LLM Tokens per Task](qualities/CLJDEV-Q1-llm-tokens-per-task.md)
+- [CLJDEV-Q2 Elapsed Time per Task](qualities/CLJDEV-Q2-elapsed-time-per-task.md)
 
 ## Current choices
 
@@ -19,6 +20,10 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D4 Adopt Project Tooling Setup](decisions/CLJDEV-D4-adopt-project-tooling-setup.md)
 - [CLJDEV-D5 Use a Polylith Layout](decisions/CLJDEV-D5-use-a-polylith-layout.md)
 - [CLJDEV-D6 Start the Project REPL with Development Paths](decisions/CLJDEV-D6-start-the-project-repl-with-development-paths.md)
+- [CLJDEV-D7 Treat Files on Disk as Authoritative](decisions/CLJDEV-D7-treat-files-on-disk-as-authoritative.md)
+- [CLJDEV-D8 Fix Formatting and Lint in the Outer Loop](decisions/CLJDEV-D8-fix-formatting-and-lint-in-the-outer-loop.md)
+- [CLJDEV-D9 Warn When No Tests Reach a Change](decisions/CLJDEV-D9-warn-when-no-tests-reach-a-change.md)
+- [CLJDEV-D10 Limit the Time of an Inner Loop Check](decisions/CLJDEV-D10-limit-the-time-of-an-inner-loop-check.md)
 
 ## Retired choices
 
@@ -28,3 +33,4 @@ repository. The definitions are authoritative; this page is navigation.
 
 1. **Target:** what price, or comparison, satisfies CLJDEV-R2?
 2. **Tasks:** which tasks represent Clojure development? See CLJDEV-Q1.
+3. **Time limit:** what is the time limit of an inner loop check? See CLJDEV-D10.

@@ -1,5 +1,9 @@
 CLJDEV-D1	cljdev	Keep Project Decisions in the cljdev Model	systura/decisions/cljdev/decisions/CLJDEV-D1-keep-project-decisions-in-the-cljdev-model.md
+CLJDEV-D10	cljdev	Limit the Time of an Inner Loop Check	systura/decisions/cljdev/decisions/CLJDEV-D10-limit-the-time-of-an-inner-loop-check.md
 CLJDEV-D2	cljdev	Use Clojure 1.13.0-alpha12	systura/decisions/cljdev/decisions/CLJDEV-D2-use-clojure-1-13-0-alpha12.md
 CLJDEV-D4	cljdev	Adopt Project Tooling Setup	systura/decisions/cljdev/decisions/CLJDEV-D4-adopt-project-tooling-setup.md
 CLJDEV-D5	cljdev	Use a Polylith Layout	systura/decisions/cljdev/decisions/CLJDEV-D5-use-a-polylith-layout.md
 CLJDEV-D6	cljdev	Start the Project REPL with Development Paths	systura/decisions/cljdev/decisions/CLJDEV-D6-start-the-project-repl-with-development-paths.md
+CLJDEV-D7	cljdev	Treat Files on Disk as Authoritative	systura/decisions/cljdev/decisions/CLJDEV-D7-treat-files-on-disk-as-authoritative.md
+CLJDEV-D8	cljdev	Fix Formatting and Lint in the Outer Loop	systura/decisions/cljdev/decisions/CLJDEV-D8-fix-formatting-and-lint-in-the-outer-loop.md
+CLJDEV-D9	cljdev	Warn When No Tests Reach a Change	systura/decisions/cljdev/decisions/CLJDEV-D9-warn-when-no-tests-reach-a-change.md

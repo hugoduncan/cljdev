@@ -2,7 +2,9 @@
 
 Tasks that measure `CLJDEV-Q1`, LLM tokens per task. That
 [quality](../systura/decisions/cljdev/qualities/CLJDEV-Q1-llm-tokens-per-task.md)
-defines the measure and how to isolate it by model.
+defines the measure and how to isolate it by model. Each run also reports
+[`CLJDEV-Q2`](../systura/decisions/cljdev/qualities/CLJDEV-Q2-elapsed-time-per-task.md),
+elapsed time, which does not rank results.
 
 | Task | Fixture | Work |
 |---|---|---|
@@ -59,12 +61,13 @@ Do these steps from the measuring session.
    query `:psi.agent-session/usage-cost-total` for the price. For all the tool calls,
    query `:psi.tool-lifecycle.summary/parsed-args` in
    `:psi.agent-session/tool-lifecycle-summaries`. Do not use `recent-tool-calls`,
-   because it has only the last 15. Confirm that the sub-agent did not read
+   because it has only the last 15. Get the total time and the tool time as `CLJDEV-Q2`
+   defines them. Confirm that the sub-agent did not read
    `benchmarks/` or, for `find-distant-cause`, another copy of psi. If it did, discard
    the run.
-7. Record the run in the task's `results.md`. Say whether the prompt cache was cold:
-   the first request then has no cache read tokens. Compare the price only with runs
-   that started in the same cache state.
+7. Record the run in the task's `results.md`, with its total time and tool time. Say
+   whether the prompt cache was cold: the first request then has no cache read tokens.
+   Compare the price only with runs that started in the same cache state.
 8. Remove the result with `git restore` and `git clean` on the fixture's directory.
    For `find-distant-cause`, run `setup.sh` again.
    Then run `bb code-lint`, because the clj-kondo cache in `.clj-kondo/.cache` keeps
