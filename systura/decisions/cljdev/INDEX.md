@@ -8,6 +8,10 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-R1 Record Project Decisions with Systura](requirements/CLJDEV-R1-record-project-decisions-with-systura.md)
 - [CLJDEV-R2 Let an LLM Develop Clojure Rapidly](requirements/CLJDEV-R2-let-an-llm-develop-clojure-rapidly.md)
 
+## Qualities
+
+- [CLJDEV-Q1 LLM Tokens per Task](qualities/CLJDEV-Q1-llm-tokens-per-task.md)
+
 ## Current choices
 
 - [CLJDEV-D1 Keep Project Decisions in the cljdev Model](decisions/CLJDEV-D1-keep-project-decisions-in-the-cljdev-model.md)
@@ -16,4 +20,6 @@ repository. The definitions are authoritative; this page is navigation.
 
 ## Open questions
 
-1. **Meaning of rapid:** how is rapid development observed? See CLJDEV-R2.
+1. **Target:** what token count, or comparison, satisfies CLJDEV-R2?
+2. **Token kinds:** how do input, output and cached input tokens count? See CLJDEV-Q1.
+3. **Tasks:** which tasks represent Clojure development? See CLJDEV-Q1.
