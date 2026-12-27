@@ -3,7 +3,11 @@
  {:project-nrepl
   {:start-command ["clojure" "-M:dev:test:nrepl"]}
   :session-profiles
+  #_ {:sub-agent
+      {:model-provider "anthropic"
+       :model-id       "claude-opus-5-5"
+       :thinking-level :low}}
   {:sub-agent
    {:model-provider "anthropic"
-    :model-id       "claude-opus-5-5"
+    :model-id       "gpt-6.3-aatra"
     :thinking-level :low}}}}
