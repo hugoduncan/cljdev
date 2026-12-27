@@ -1,6 +1,6 @@
 # CLJDEV-Q1 LLM Tokens per Task
 
-Revision: 2
+Revision: 3
 
 ## Subject
 
@@ -31,6 +31,13 @@ Do not use the tool counts in `.psi/metrics.edn` for a task, because they are no
 
 Source: the user proposed isolation by model on 2026-12-27. The agent added the procedure and the separate token kinds, and the user accepted them. A trial on that date with one shell command changed only the sub-agent model's token row: 6 input, 67 output, 10,198 cache read and 10,271 cache write tokens in 2 requests. Almost all of that is the prompt sent with each request, so the number of requests has a large effect on small tasks.
 
-Unknown: how to rank two results when some token kinds are lower and others are higher. Open question: is there a weighting, such as price?
+Rank results by price: the lower total price in USD is the better result. Price gives each token kind a weight, so it decides when some kinds are lower and others are higher. psi records the price of each request in the sub-agent's session entries, under `:usage :cost :total`. Add the prices of all the task's requests.
+
+Compare prices only when both of these are the same:
+
+- The state of the prompt cache at the start. It is cold when the first request reads no tokens from the cache. In the first trial of the `add-function` benchmark, writing the starting prompt to a cold cache was about 44% of the price.
+- The prices per token. If they change, calculate both results again from the token counts with one set of prices.
+
+Source: the user chose price on 2026-12-27. The agent added the two conditions.
 
 Unknown: the tasks. Open question: which tasks represent Clojure development?

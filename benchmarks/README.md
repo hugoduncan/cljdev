@@ -33,7 +33,9 @@ Do these steps from the measuring session.
    `psi-tool`. `:psi.runtime-session/list` gives the session ID. The entries have the
    tool calls, and the tokens and price of each request. Confirm that the sub-agent
    did not read `benchmarks/`. If it did, discard the run.
-7. Record the run in the task's `results.md`.
+7. Record the run in the task's `results.md`. Say whether the prompt cache was cold:
+   the first request then has no cache read tokens. Compare the price only with runs
+   that started in the same cache state.
 8. Remove the result with `git restore` and `git clean` on the fixture's directory.
    Then run `bb code-lint`, because the clj-kondo cache in `.clj-kondo/.cache` keeps
    names from the result.

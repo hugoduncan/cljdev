@@ -26,6 +26,5 @@ repository. The definitions are authoritative; this page is navigation.
 
 ## Open questions
 
-1. **Target:** what token count, or comparison, satisfies CLJDEV-R2?
-2. **Ranking:** which result is better when some token kinds are lower and others are higher? See CLJDEV-Q1.
-3. **Tasks:** which tasks represent Clojure development? See CLJDEV-Q1.
+1. **Target:** what price, or comparison, satisfies CLJDEV-R2?
+2. **Tasks:** which tasks represent Clojure development? See CLJDEV-Q1.
