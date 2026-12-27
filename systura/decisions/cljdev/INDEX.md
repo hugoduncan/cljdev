@@ -6,6 +6,7 @@ repository. The definitions are authoritative; this page is navigation.
 ## Requirements
 
 - [CLJDEV-R1 Record Project Decisions with Systura](requirements/CLJDEV-R1-record-project-decisions-with-systura.md)
+- [CLJDEV-R2 Let an LLM Develop Clojure Rapidly](requirements/CLJDEV-R2-let-an-llm-develop-clojure-rapidly.md)
 
 ## Current choices
 
@@ -15,5 +16,4 @@ repository. The definitions are authoritative; this page is navigation.
 
 ## Open questions
 
-1. **Purpose:** what must cljdev do, and for whom? No definition states this yet.
-2. **Clojure version:** why an alpha release? See CLJDEV-D2.
+1. **Meaning of rapid:** how is rapid development observed? See CLJDEV-R2.
