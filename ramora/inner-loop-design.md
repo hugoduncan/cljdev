@@ -1,0 +1,113 @@
+# Inner loop design
+
+Status: the first version is built. It implements the inner loop of
+[Development loops](development-loops.md), which defines the results of a check.
+
+It was tried on 2026-12-27 with a small project on Clojure 1.11.4, with this repository,
+and with a copy of psi, which has about 215,000 lines of Clojure. It needs Clojure 1.11
+or later.
+
+## Use
+
+The agent runs one shell command in the project:
+
+```text
+$ cljdev check
+FAILED 1 failure, 14 tests in 3 namespaces ran
+ex.b-test/g-test  test/ex/b_test.clj:12
+  expected: (= 1 (b/g))
+  actual:   (not (= 1 2))
+```
+
+A shell command can follow an edit in the same request, and agents already use the shell.
+In the benchmark runs whose tool calls were checked, no agent used the REPL.
+
+`cljdev` is a babashka program, so it starts quickly. The first check in the scratch
+project took 0.16 s, or 1.6 s when it also had to start the REPL.
+
+| Exit code | Results |
+|---|---|
+| 0 | Passed, nothing changed |
+| 1 | Unreadable, load failed, tests failed, timed out |
+| 2 | No tests reached |
+| 3 | The check could not run, for example because there is no REPL |
+
+## Parts
+
+| Part | Runs in | Work |
+|---|---|---|
+| **Command** | babashka | Finds the REPL, sends the checker to it, asks Git for changed files, prints the result |
+| **Checker** | The project's REPL | Finds changes, reloads, selects and runs tests, returns the result as data |
+
+The command finds the REPL with `.nrepl-port`. It confirms that the REPL process belongs
+to this project before it uses it.
+
+The command sends the source of the checker and of clj-reload over nREPL, once for each
+REPL process. The project's `deps.edn` does not change. The checker therefore uses only
+Clojure and clj-reload
+([CLJDEV-D12](../systura/decisions/cljdev/decisions/CLJDEV-D12-send-the-checker-to-the-project-repl.md)).
+
+The command puts the namespaces that it sends below `cljdev.injected`. A project can thus
+use clj-reload itself, and cljdev can check its own source.
+
+If there is no REPL, the command starts one with those of the `:dev` and `:test` aliases
+that the project defines. The REPL continues to run after the command ends.
+
+## Steps of a check
+
+1. **Hash** the content of each Clojure file in the classpath directories.
+2. **Find the changed files.** Compare with the hashes of the last check. The first check
+   in a process has no hashes, so it uses the files that Git reports as changed, and
+   reloads all the project namespaces that are already loaded.
+3. **Read** the files. If a changed file cannot be read, stop with "unreadable".
+4. **Select** the changed namespaces, everything that depends on them, and the test
+   namespaces among these. The graph comes from the files, so it includes test
+   namespaces that are not loaded yet.
+5. **Reload** with clj-reload. Name the selected namespaces in `:only`, so that it also
+   loads the new ones. If loading fails, stop with "load failed".
+6. **Compare** the process with the files. If clj-reload missed a changed namespace, or a
+   var was defined only in the REPL, reload all the loaded namespaces.
+7. **Run** the selected tests, and the tests that failed or were blocked before. Failed
+   tests run first, then those that are closest to the change.
+8. **Save** the hashes and the failed tests in the process, and return the result.
+
+Step 6 is necessary. clj-reload did not reload a changed file with an old modification
+time, and its tests passed against the old code. They failed in a fresh process.
+REPL-only definitions are found from the `:file` metadata of vars, which does not find
+all of them.
+
+A check that runs out of time continues in the REPL, and the next check waits for it
+([CLJDEV-D10](../systura/decisions/cljdev/decisions/CLJDEV-D10-limit-the-time-of-an-inner-loop-check.md)).
+
+## Why clj-reload
+
+It already unloads and loads in dependency order, keeps `defonce` values and recovers
+after a failed load. The parts that it lacks are steps 1 to 4 and 6. We send a fixed
+version, so the use of its internal `parse` namespace is safe until we upgrade it.
+
+## Limits
+
+- **Dynamic dependencies**, such as `requiring-resolve`, are not in the graph. The outer
+  loop finds the problems that they cause.
+- **Compiled code** that the process still holds, such as the handler of a running
+  server, stays old. Use the clj-reload hooks to restart it.
+- **Java and dependency changes** need a new REPL. The check reports a change to
+  `deps.edn` that is newer than the process.
+- **Tests outside the classpath** cannot run. The check reports test files that it finds
+  outside the classpath, because "no tests reached" would hide the cause.
+- **One process:** all the tests share it, so a test that changes shared state can make
+  another one fail. In psi, one test fails for this reason without cljdev too.
+- **Test libraries:** the first version supports `clojure.test` only.
+
+## Options
+
+`--timeout SECONDS` changes the time limit, which is 20 seconds by default. There is no
+configuration file.
+
+## Open questions
+
+1. **Unexplained failures:** in psi, a check that continued over seven commands reported
+   10 failures in `psi.agent-session.runtime-test`. Two checks of the same change in one
+   command did not. The cause is unknown.
+2. **Broad changes:** should a check run only the closest tests, and leave the others to
+   the outer loop? The change in psi needed 7 commands to run all of its tests.

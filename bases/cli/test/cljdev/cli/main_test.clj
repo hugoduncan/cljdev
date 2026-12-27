@@ -1,0 +1,56 @@
+(ns cljdev.cli.main-test
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [cljdev.cli.checker :as checker]
+            [cljdev.cli.main :as main]
+            [cljdev.cli.render :as render]))
+
+(deftest parse-args-test
+  ;; Tests the options of the command.
+  (is (= {:command :check :timeout-ms 20000} (main/parse-args ["check"])))
+  (is (= {:command :check :timeout-ms 5000}
+         (main/parse-args ["check" "--timeout" "5"])))
+  (is (= {:command :help} (main/parse-args []) (main/parse-args ["check" "--help"])))
+  (testing "refuses what it does not know"
+    (is (every? (comp :error main/parse-args)
+                [["build"] ["check" "--timeout"] ["check" "--timeout" "x"]
+                 ["check" "--timeout" "0"] ["check" "a.clj"]]))))
+
+(deftest rename-test
+  ;; Tests that the injected namespaces are separate from the project's own, and that
+  ;; the metadata that projects use for clj-reload still works.
+  (is (= "(ns cljdev.injected.clj-reload.keep (:require [cljdev.injected.cljdev.checker.core]))"
+         (checker/rename "(ns clj-reload.keep (:require [cljdev.checker.core]))")))
+  (is (= ":clj-reload/keep" (checker/rename ":clj-reload/keep"))))
+
+(defn- failure
+  [n]
+  {:test     (symbol "a.b-test" (str "t" n))
+   :path     "/p/test/a/b_test.clj"
+   :line     n
+   :expected (str/join (repeat 500 "x"))
+   :actual   "2"})
+
+(deftest render-test
+  ;; Tests the text and the exit code of results.
+  (testing "a pass is one line"
+    (let [result {:result :passed :tests 2 :test-namespaces 1 :reloaded 3}]
+      (is (= "PASSED 2 tests in 1 namespace, 3 namespaces reloaded"
+             (render/render "/p" result)))
+      (is (= 0 (render/exit-code result)))))
+  (testing "a failure has a path relative to the directory"
+    (let [result {:result :tests-failed :tests 1 :test-namespaces 1
+                  :failures [(assoc (failure 7) :expected "(= 1 (f))")]}]
+      (is (= ["FAILED 1 failure, 1 test in 1 namespace ran"
+              "a.b-test/t7  test/a/b_test.clj:7"
+              "  expected: (= 1 (f))"
+              "  actual:   2"]
+             (str/split-lines (render/render "/p" result))))
+      (is (= 1 (render/exit-code result)))))
+  (testing "many failures are cut"
+    (let [text (render/render "/p" {:result :tests-failed :tests 90 :test-namespaces 1
+                                    :failures (map failure (range 90))})]
+      (is (< (count text) 5000))
+      (is (re-find #"and 83 more failures in a.b-test/t7, " text))))
+  (testing "no tests is not a pass"
+    (is (= 2 (render/exit-code {:result :no-tests})))))

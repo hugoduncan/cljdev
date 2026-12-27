@@ -40,9 +40,11 @@ A check has exactly one of these results:
 |---|---|---|
 | **Unreadable** | A changed file cannot be parsed | File, line and cause. The running code is not changed |
 | **Load failed** | The code does not compile or load | File, line, cause, and the tests that were blocked |
-| **Tests failed** | An affected test failed or timed out | For each test: name, location, expected value, actual value, and the project's stack frames |
+| **Tests failed** | An affected test failed | For each test: name, location, expected value, actual value, and the project's stack frames |
+| **Timed out** | The check reached its time limit. It continues, and the next check waits for it | What runs now, how far the check is, and the failures up to now |
 | **No tests reached** | The code loaded, but no test covers the change | The changed namespaces. This is not a pass |
 | **Passed** | All the affected tests passed | One line, with the number of tests and namespaces |
+| **Nothing changed** | No file changed since the last check, and no failed or blocked tests remain | The last result |
 
 For every result:
 
@@ -105,5 +107,5 @@ that a slow loop is visible
 
 ## Open question
 
-What is the time limit of an inner check, and does it apply to each test, to the whole
-check, or to both?
+Is 20 seconds long enough for the time limit of an inner check? Reconsider it when there
+are measurements of real checks.

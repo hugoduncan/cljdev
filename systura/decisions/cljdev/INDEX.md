@@ -24,6 +24,9 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D8 Fix Formatting and Lint in the Outer Loop](decisions/CLJDEV-D8-fix-formatting-and-lint-in-the-outer-loop.md)
 - [CLJDEV-D9 Warn When No Tests Reach a Change](decisions/CLJDEV-D9-warn-when-no-tests-reach-a-change.md)
 - [CLJDEV-D10 Limit the Time of an Inner Loop Check](decisions/CLJDEV-D10-limit-the-time-of-an-inner-loop-check.md)
+- [CLJDEV-D11 Run the Inner Loop as a Shell Command](decisions/CLJDEV-D11-run-the-inner-loop-as-a-shell-command.md)
+- [CLJDEV-D12 Send the Checker to the Project REPL](decisions/CLJDEV-D12-send-the-checker-to-the-project-repl.md)
+- [CLJDEV-D13 Reload with clj-reload and Verify the Result](decisions/CLJDEV-D13-reload-with-clj-reload-and-verify-the-result.md)
 
 ## Retired choices
 
@@ -33,4 +36,4 @@ repository. The definitions are authoritative; this page is navigation.
 
 1. **Target:** what price, or comparison, satisfies CLJDEV-R2?
 2. **Tasks:** which tasks represent Clojure development? See CLJDEV-Q1.
-3. **Time limit:** what is the time limit of an inner loop check? See CLJDEV-D10.
+3. **Time limit:** is 20 seconds long enough for an inner loop check? See CLJDEV-D10.

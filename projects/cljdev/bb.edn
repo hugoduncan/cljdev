@@ -1,0 +1,2 @@
+{:deps     {cljdev/cljdev {:local/root "."}}
+ :bbin/bin {cljdev {:main-opts ["-m" "cljdev.cli.main"]}}}

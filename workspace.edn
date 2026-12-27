@@ -10,4 +10,5 @@
  :template-data {:clojure-ver "1.13.0-alpha12"}
  :validations {:inconsistent-lib-versions {:type :warning
                                            :exclude []}}
- :projects {"development" {:alias "dev"}}}
+ :projects {"cljdev"      {:alias "cljdev"}
+            "development" {:alias "dev"}}}

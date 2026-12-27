@@ -1,0 +1,261 @@
+(ns cljdev.checker.core
+  "One inner loop check: find what changed, reload it, and run the affected tests.
+
+   The state atom holds, between checks:
+     :files      the scan of the last check
+     :pending    a map from the test namespaces that must run again to :failed, or to
+                 :waiting when they were blocked or did not run
+     :last       the last result that had tests
+     :running    {:thread :progress :outcome} of a check that ran out of time
+
+   A check that runs out of time continues, and the next check waits for it. It is not
+   interrupted: an interrupted test can leave its with-redefs in place, and then many
+   other tests fail for no reason."
+  (:require [cljdev.checker.reload :as reload]
+            [cljdev.checker.source :as source]
+            [cljdev.checker.test-run :as test-run]
+            [cljdev.checker.text :as text]
+            [clojure.main :as main]
+            [clojure.set :as set]
+            [clojure.string :as str]))
+
+(defn- select
+  "Returns what the changes affect:
+     :changed      the namespaces that changed
+     :syms         the namespaces to load
+     :tests        those of them that can have tests, in the sequence to run them
+     :unreached    the changed namespaces that no tests reach
+     :pinned       the changed namespaces that this process must not reload"
+  [before files paths waiting]
+  (let [namespaces (source/namespaces files)
+        existing   #(into #{} (filter namespaces) %)
+        changed    (set/union (source/defined-in before paths)
+                              (source/defined-in files paths))
+        distance   (merge (source/distances namespaces changed)
+                          (zipmap (existing changed) (repeat 0)))
+        affected   (set (keys distance))
+        pending    (existing (keys waiting))
+        reloadable (reload/reloadable namespaces (set/union affected pending))
+        testing    (source/dependents namespaces '#{clojure.test})
+        tests      (set/union pending (set/intersection affected testing))
+        reached?   (fn [sym]
+                     (some tests (conj (source/dependents namespaces #{sym}) sym)))
+        ;; Run the tests that are most likely to fail first.
+        priority   (fn [sym]
+                     [(if (= :failed (get waiting sym)) 0 1)
+                      (get distance sym 0)
+                      (str sym)])]
+    {:namespaces namespaces
+     :changed    (existing changed)
+     :syms       reloadable
+     :tests      (vec (sort-by priority tests))
+     :unreached  (into [] (remove reached?) (sort (existing changed)))
+     :pinned     (vec (sort (set/difference (existing changed) reloadable)))}))
+
+(defn- compiler-data
+  [throwable]
+  (->> (iterate ex-cause throwable)
+       (take-while some?)
+       (map ex-data)
+       (filter :clojure.error/line)
+       first))
+
+(defn- load-failure
+  [files tests {:keys [failed exception]}]
+  (let [{:clojure.error/keys [source line]} (compiler-data exception)]
+    {:result    :load-failed
+     :namespace failed
+     :path      (source/path-of-source files source)
+     :line      line
+     :message   (->> (Throwable->map exception)
+                     main/ex-triage
+                     main/ex-str
+                     (text/limit 1500))
+     :blocked   (vec (sort tests))}))
+
+(defn- failed-namespaces
+  [failures]
+  (into #{} (map #(symbol (or (namespace (:test %)) (name (:test %))))) failures))
+
+(defn- add-paths
+  "Adds to each failure the path of the file that defines its test."
+  [namespaces failures]
+  (mapv (fn [{:keys [test] :as failure}]
+          (let [sym (symbol (or (namespace test) (name test)))]
+            (assoc failure :path (first (get-in namespaces [sym :paths])))))
+        failures))
+
+(defn- run-tests!
+  [progress
+   {:keys [namespaces tests unreached changed pinned]}
+   {:keys [loaded warnings]}]
+  (let [runnable (filterv test-run/has-tests? tests)]
+    (swap! progress assoc :phase :test)
+    (doseq [sym runnable
+            :while (not (:cancelled? @progress))]
+      (test-run/run-namespace! progress #(contains? namespaces %) sym)
+      (swap! progress update :finished conj sym))
+    (let [{:keys [failures] test-count :tests} @progress]
+      {:result          (cond
+                          (seq failures)     :tests-failed
+                          (zero? test-count) :no-tests
+                          :else              :passed)
+       :tests           test-count
+       :test-namespaces (count runnable)
+       :reloaded        (count loaded)
+       :failures        (add-paths namespaces failures)
+       :changed         (vec (sort changed))
+       :unreached       unreached
+       :warnings        (into warnings
+                              (map #(str "Restart the REPL to load the change to " %))
+                              pinned)})))
+
+(defn- load-and-test!
+  [progress first? files {:keys [namespaces syms tests] :as selection}]
+  (swap! progress assoc :phase :load :files files :selected tests
+         :namespaces namespaces)
+  ;; Reload even when there are no syms, because a deleted namespace must be unloaded.
+  (let [outcome (reload/reload! {:namespaces  namespaces
+                                 :syms        syms
+                                 :everything? first?
+                                 :on-load     #(swap! progress assoc :current %)})]
+    (if (:failed outcome)
+      (assoc (load-failure files tests outcome) :warnings (:warnings outcome))
+      (run-tests! progress selection outcome))))
+
+(defn- unreadable
+  [files paths]
+  (for [path  (sort paths)
+        :let  [error (get-in files [path :error])]
+        :when error]
+    (assoc error :path path)))
+
+(defn- run-check!
+  "Does one check on the current thread. Does not change state."
+  [progress {before :files :keys [pending last]} {:keys [dirs git-changed]}]
+  (let [first? (nil? before)
+        files  (source/scan before dirs)
+        paths  (if (and first? git-changed)
+                 (filter files git-changed)
+                 (source/changed-paths before files))
+        errors (unreadable files paths)]
+    (if (seq errors)
+      {:result :unreadable :errors (vec errors)}
+      (do
+        (when first?
+          (reload/init! dirs))
+        (if (and (empty? paths) (empty? pending))
+          {:result :unchanged :last last :files files}
+          (assoc (load-and-test! progress first? files
+                                 (select before files paths pending))
+                 :files files))))))
+
+(defn- next-state
+  "Returns the state after a check that ended with result."
+  [state {:keys [result files failures blocked] :as outcome}]
+  (cond-> state
+    files                      (assoc :files files)
+    (= :load-failed result)    (assoc :pending (zipmap blocked (repeat :waiting)))
+    (#{:tests-failed :passed :no-tests} result)
+    (assoc :pending (zipmap (failed-namespaces failures) (repeat :failed))
+           :last (select-keys outcome [:result :tests :test-namespaces]))))
+
+(defn- cancelled-state
+  "Returns the state after a check that was cancelled. Its tests must run again, except
+   for those of namespaces that finished without a failure."
+  [state {:keys [files selected finished failures]}]
+  (cond-> state
+    files (assoc :files files
+                 :pending (merge (zipmap (remove finished selected) (repeat :waiting))
+                                 (zipmap (failed-namespaces failures)
+                                         (repeat :failed))))))
+
+(defn- checker-namespace?
+  [sym]
+  (str/includes? (str sym) "cljdev.checker"))
+
+(defn- start-check!
+  "Starts a check on a new thread, and records it in state as the running one."
+  [state options]
+  (let [before   @state
+        progress (atom {:phase :scan :tests 0 :failures [] :finished #{}})
+        outcome  (promise)
+        run      #(deliver outcome
+                           (try
+                             (run-check! progress before options)
+                             (catch Throwable t
+                               {:result  :error
+                                :message (text/describe-throwable t)
+                                :stack   (text/throwable-frames checker-namespace?
+                                                                t)})))
+        thread   (doto (Thread. ^Runnable (bound-fn* run) "cljdev-check")
+                   (.setDaemon true)
+                   (.start))]
+    (swap! state assoc :running {:thread   thread
+                                 :progress progress
+                                 :outcome  outcome})))
+
+(defn- where
+  "Returns what the running check does now, and how far it is."
+  [{:keys [^Thread thread progress]}]
+  (let [{:keys [phase current tests failures namespaces finished selected]} @progress]
+    {:phase    phase
+     :current  current
+     :stack    (text/project-frames #(contains? namespaces %) (.getStackTrace thread))
+     :tests    tests
+     :finished (count finished)
+     :selected (count selected)
+     :failures (add-paths namespaces failures)}))
+
+(defn- await-check!
+  "Waits for the running check. Returns its result, or where it is after wait-ms."
+  [state wait-ms]
+  (let [{:keys [outcome] :as running} (:running @state)
+        result (deref outcome (max 1 wait-ms) nil)]
+    (if result
+      (do (swap! state #(-> % (dissoc :running) (next-state result)))
+          (dissoc result :files))
+      (assoc (where running) :result :timed-out))))
+
+(defn- outdated?
+  "Returns true when files changed after the running check read them."
+  [{:keys [progress]} {:keys [dirs]}]
+  (let [{:keys [files]} @progress]
+    (boolean (and files
+                  (seq (source/changed-paths files (source/scan files dirs)))))))
+
+(defn- cancel!
+  "Makes the running check end after its current test namespace. Returns nil when it
+   ended, or where it is when it did not end in wait-ms."
+  [state wait-ms]
+  (let [{:keys [progress outcome] :as running} (:running @state)]
+    (swap! progress assoc :cancelled? true)
+    (if (deref outcome (max 1 wait-ms) nil)
+      (do (swap! state #(-> % (dissoc :running) (cancelled-state @progress)))
+          nil)
+      (assoc (where running) :result :stuck))))
+
+(defn check!
+  "Checks the project once and returns the result, a map of plain data with :result
+   and the details of that result.
+
+   Options:
+     :dirs          the directories of the source and test files
+     :git-changed   the canonical paths of the files that differ from the last commit,
+                    or nil when that is unknown. The first check uses it.
+     :timeout-ms    the time limit
+     :cancel-ms     how long to wait for an outdated check to end, by default the
+                    time limit"
+  [state {:keys [timeout-ms cancel-ms] :as options}]
+  (locking state
+    (let [start     (System/nanoTime)
+          remaining #(- timeout-ms (quot (- (System/nanoTime) start) 1000000))
+          running   (:running @state)
+          stuck     (when (and running
+                               (or (:cancelled? @(:progress running))
+                                   (outdated? running options)))
+                      (cancel! state (or cancel-ms timeout-ms)))]
+      (when-not (or stuck (:running @state))
+        (start-check! state options))
+      (-> (or stuck (await-check! state (remaining)))
+          (assoc :timeout-ms timeout-ms :dirs (:dirs options))))))

@@ -1,0 +1,3 @@
+{:deps {cljdev/checker      {:local/root "../../components/checker"}
+        cljdev/cli          {:local/root "../../bases/cli"}
+        cljdev/nrepl-client {:local/root "../../components/nrepl-client"}}}

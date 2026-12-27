@@ -1,0 +1,133 @@
+(ns cljdev.cli.render
+  "The text that a check prints. It must be short, because an LLM pays for it."
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]))
+
+(def ^:private max-failure-characters
+  "How much text to print for failures. The first one is printed in any case."
+  4000)
+
+(defn- relative
+  [dir path]
+  (let [base   (.toPath (.getCanonicalFile (io/file dir)))
+        result (str (.relativize base (.toPath (io/file path))))]
+    (if (str/starts-with? result "..") path result)))
+
+(defn- place
+  [dir path line]
+  (when path
+    (str (relative dir path) (when line (str ":" line)))))
+
+(defn- quantity
+  [n singular]
+  (str n " " singular (when (not= 1 n) "s")))
+
+(defn- indented
+  "Returns lines for a labelled value, with its later lines aligned."
+  [label value]
+  (when value
+    (let [[line & more] (str/split-lines (str value))]
+      (cons (str "  " label line) (map #(str "    " %) more)))))
+
+(defn- names
+  [syms]
+  (str (str/join ", " (take 10 syms))
+       (when (< 10 (count syms))
+         (str " and " (- (count syms) 10) " more"))))
+
+(defn- failure-lines
+  [dir {:keys [test path line context message expected actual error stack output]}]
+  (concat [(str/join "  " (remove nil? [test (place dir path line)]))]
+          (indented "context:  " context)
+          (indented "message:  " message)
+          (indented "expected: " expected)
+          (indented "actual:   " actual)
+          (indented "error:    " error)
+          (map #(str "    at " %) stack)
+          (indented "output:   " output)))
+
+(defn- failures-lines
+  [dir failures]
+  (let [blocks (map #(str/join "\n" (failure-lines dir %)) failures)
+        sizes  (reductions + (map count blocks))
+        shown  (max 1 (count (take-while #(<= % max-failure-characters) sizes)))]
+    (concat (take shown blocks)
+            (when-let [more (seq (drop shown failures))]
+              [(str "... and " (quantity (count more) "more failure") " in "
+                    (names (distinct (map :test more))))]))))
+
+(defn- counts
+  [{:keys [tests test-namespaces]}]
+  (str (quantity tests "test") " in " (quantity test-namespaces "namespace")))
+
+(defn- timed-out-lines
+  [dir {:keys [timeout-ms phase current stack failures finished selected]}]
+  (concat
+   [(str "TIMED OUT after " (quot timeout-ms 1000) " s, "
+         (case phase
+           :load (str "while loading " current)
+           :test (str "while running " current)
+           "while reading the source files"))]
+   (when (= :test phase)
+     [(str finished " of " selected " test namespaces finished, "
+           (quantity (count failures) "failure") ".")])
+   ["It continues. Run the check again to wait for the result."]
+   (map #(str "    at " %) stack)
+   (failures-lines dir failures)))
+
+(defn- stuck-lines
+  [{:keys [current stack]}]
+  (concat [(str "CANNOT CHECK the changed files, because " current
+                " from an earlier check does not end")]
+          (map #(str "    at " %) stack)
+          ["Restart the REPL, then run the check again."]))
+
+(defn- result-lines
+  [dir {:keys [result errors namespace path line message blocked failures
+               changed unreached reloaded last stack]
+        :as   outcome}]
+  (case result
+    :passed       (cons (str "PASSED " (counts outcome) ", "
+                             (quantity reloaded "namespace") " reloaded")
+                        (when (seq unreached)
+                          [(str "No tests reach: " (names unreached))]))
+    :tests-failed (cons (str "FAILED " (quantity (count failures) "failure") ", "
+                             (counts outcome) " ran")
+                        (failures-lines dir failures))
+    :no-tests     [(str "NO TESTS REACHED. Loaded, but not tested: "
+                        (if (seq changed) (names changed) "deleted namespaces"))]
+    :unchanged    [(str "NOTHING CHANGED"
+                        (cond
+                          (nil? last)               " since the last commit"
+                          (= :passed (:result last)) (str ". Last check: passed "
+                                                          (counts last))
+                          :else                     ". Last check: no tests reached"))]
+    :unreadable   (cons "UNREADABLE"
+                        (for [error errors]
+                          (str (place dir (:path error) (:line error))
+                               "  " (:message error))))
+    :load-failed  (concat [(str "LOAD FAILED " namespace
+                                (some->> (place dir path line) (str "  ")))]
+                          (indented "" message)
+                          (when (seq blocked)
+                            [(str "Blocked tests: " (names blocked))]))
+    :timed-out    (timed-out-lines dir outcome)
+    :stuck        (stuck-lines outcome)
+    :error        (concat ["ERROR in cljdev, not in your code"]
+                          (indented "" message)
+                          (map #(str "    at " %) stack))))
+
+(defn render
+  "Returns the text for the result of a check, with paths relative to dir."
+  [dir {:keys [warnings] :as outcome}]
+  (str/join "\n" (concat (result-lines dir outcome)
+                         (map #(str "Warning: " %) (distinct warnings)))))
+
+(defn exit-code
+  "Returns the exit code of the command for the result of a check."
+  [{:keys [result]}]
+  (case result
+    (:passed :unchanged)                                 0
+    (:unreadable :load-failed :tests-failed :timed-out) 1
+    :no-tests                                            2
+    3))

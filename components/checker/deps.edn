@@ -1,0 +1,4 @@
+{:paths ["src"]
+ :deps {io.github.tonsky/clj-reload {:mvn/version "1.0.0"}}
+ :aliases {:test {:extra-paths ["test"]
+                  :extra-deps {}}}}

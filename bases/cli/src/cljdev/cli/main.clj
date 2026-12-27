@@ -1,0 +1,131 @@
+(ns cljdev.cli.main
+  "The cljdev command."
+  (:require [cljdev.cli.checker :as checker]
+            [cljdev.cli.project :as project]
+            [cljdev.cli.render :as render]
+            [cljdev.nrepl-client.interface :as nrepl]
+            [clojure.java.io :as io]
+            [clojure.string :as str]))
+
+(def ^:private usage
+  "Usage: cljdev check [--timeout SECONDS]
+
+Reloads the Clojure code that changed in the project's REPL, and runs the tests
+that it affects. Starts a REPL when there is none.
+
+  --timeout SECONDS   time limit, 20 by default. Keep it shorter than the
+                      timeout of the tool that runs this command.
+
+Exit codes:
+  0  passed, or nothing changed
+  1  a file is unreadable, a load failed, a test failed, or time ran out
+  2  no tests reach the change
+  3  the check could not run")
+
+(defn parse-args
+  "Returns {:command :timeout-ms} for args, or {:error message}."
+  [args]
+  (let [[command & options] args
+        [option seconds & more] options
+        timeout (some-> seconds parse-long)]
+    (cond
+      (or (empty? args) (some #{"--help" "-h" "help"} args)) {:command :help}
+      (not= "check" command)  {:error (str "Unknown command: " command)}
+      (empty? options)        {:command :check :timeout-ms 20000}
+      (and (= "--timeout" option) timeout (pos? timeout) (empty? more))
+      {:command :check :timeout-ms (* 1000 timeout)}
+      :else {:error (str "Invalid options: " (str/join " " options))})))
+
+(defn- cannot-run
+  [message]
+  {:text message :exit 3})
+
+(defn- stale-classpath
+  "Returns a warning when deps.edn is newer than the REPL."
+  [{:keys [dir started]}]
+  (when (< started (.lastModified (io/file dir "deps.edn")))
+    "deps.edn changed after the REPL started. Restart the REPL to use the change."))
+
+(defn- outside-classpath
+  "Returns a warning when no tests ran and the REPL cannot see some of the tests."
+  [{:keys [dir]} {:keys [result dirs]}]
+  (when (= :no-tests result)
+    (when-let [paths (seq (project/tests-outside dir dirs))]
+      (str "The REPL cannot see " (count paths) " test files, such as " (first paths)
+           ". Start it with the aliases that add the test directories."))))
+
+(defn- check-with
+  "Checks with the REPL of connection. Returns the result with all its warnings."
+  [connection timeout-ms]
+  (try
+    (let [{:keys [dir ours?]} connection
+          result (checker/check connection
+                                (cond-> {:timeout-ms  timeout-ms
+                                         :git-changed (project/git-changed dir)}
+                                  ;; We can restart this REPL, so do not wait long.
+                                  ours? (assoc :cancel-ms 2000)))]
+      (update result :warnings concat
+              (keep identity [(stale-classpath connection)
+                              (outside-classpath connection result)])))
+    (finally
+      (nrepl/close connection))))
+
+(defn- output
+  [dir result note]
+  {:text (str note (render/render dir result))
+   :exit (render/exit-code result)})
+
+(defn- start-and-check
+  [dir root deadline-ms note]
+  (let [{:keys [connection log]} (project/start root deadline-ms)]
+    (if connection
+      (output dir
+              (check-with connection
+                          (max 5000 (- deadline-ms (System/currentTimeMillis))))
+              note)
+      (cannot-run (str "The REPL did not start in time. It can still be starting, so"
+                       " try again. Its log is " log)))))
+
+(defn check
+  "Checks the project that contains dir. Returns the :text to print and the :exit code."
+  [dir timeout-ms]
+  (let [deadline-ms (+ (System/currentTimeMillis) timeout-ms)
+        root        (project/root dir)
+        connection  (project/connect dir)
+        result      (when connection
+                      (check-with connection timeout-ms))]
+    (cond
+      (and (= :stuck (:result result)) (:ours? connection))
+      (do (some-> (project/connect dir) project/stop)
+          (start-and-check dir (:dir connection) deadline-ms
+                           (str "Restarted the REPL, because " (:current result)
+                                " did not end.\n")))
+
+      result
+      (output dir result nil)
+
+      root
+      (start-and-check dir root deadline-ms "Started a REPL.\n")
+
+      :else
+      (cannot-run "There is no REPL, and no deps.edn to start one with."))))
+
+(defn- run
+  [args]
+  (let [{:keys [command timeout-ms error]} (parse-args args)]
+    (cond
+      error              (cannot-run (str error "\n\n" usage))
+      (= :help command)  {:text usage :exit 0}
+      :else              (try
+                           (check (System/getProperty "user.dir") timeout-ms)
+                           (catch Exception e
+                             (cannot-run (str "The check could not run. "
+                                              (.getName (class e)) ": "
+                                              (ex-message e))))))))
+
+(defn -main
+  "Runs the command and exits with its exit code."
+  [& args]
+  (let [{:keys [text exit]} (run args)]
+    (println text)
+    (System/exit exit)))

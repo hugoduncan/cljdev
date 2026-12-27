@@ -1,0 +1,253 @@
+(ns cljdev.checker.interface-test
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [cljdev.checker.core :as core])
+  (:import (java.nio.file Files)
+           (java.nio.file.attribute FileAttribute)))
+
+(defn- path-in
+  ^String [dir path]
+  (str (io/file dir path)))
+
+(defn- write!
+  "Writes files, a map from path to content, and gives each a new modification time."
+  [dir files]
+  (doseq [[path content] files
+          :let [file (io/file dir path)]]
+    (io/make-parents file)
+    (spit file content)
+    ;; clj-reload compares milliseconds, so the time must differ from the last write.
+    (.setLastModified file (+ 1000 (System/currentTimeMillis)))))
+
+(defn- delete-tree!
+  [dir]
+  (run! io/delete-file (reverse (file-seq (io/file dir)))))
+
+(defn- unload!
+  [sym]
+  (remove-ns sym)
+  (dosync (alter @#'clojure.core/*loaded-libs* disj sym)))
+
+(defn- with-project
+  "Calls f with the directory of a project that contains files, and with a function that
+   checks it. Removes the project's namespaces afterwards."
+  [files f]
+  (let [dir     (.getCanonicalPath
+                 (.toFile (Files/createTempDirectory "cljdev" (into-array FileAttribute []))))
+        state   (atom {})
+        before  (set (map ns-name (all-ns)))
+        check!  (fn [& {:as options}]
+                  (core/check! state (merge {:dirs [dir] :timeout-ms 10000} options)))]
+    (write! dir files)
+    (try
+      (f dir check!)
+      (finally
+        (run! unload! (remove before (map ns-name (all-ns))))
+        (delete-tree! dir)))))
+
+(def ^:private project
+  {"tmp/a.clj"      "(ns tmp.a)\n(defonce kept (atom 0))\n(defmacro one [] 1)\n(defn f [] (one))"
+   "tmp/b.clj"      "(ns tmp.b (:require [tmp.a :as a]))\n(defn g [] (a/one))"
+   "tmp/b_test.clj" "(ns tmp.b-test (:require [clojure.test :refer [deftest is testing]] [tmp.b :as b]))\n(deftest g-test\n  (testing \"g\" (println \"seen\") (is (= 1 (b/g)))))"
+   "tmp/c.clj"      "(ns tmp.c)\n(defn h [] 1)"})
+
+(defn- value
+  [sym]
+  (some-> (resolve sym) deref))
+
+(deftest passing-check-test
+  ;; Tests that a check loads what changed, runs the tests that reach it, and says what
+  ;; no test reaches.
+  (with-project project
+    (fn [_ check!]
+      (testing "the first check"
+        (let [result (check!)]
+          (is (= :passed (:result result)))
+          (is (= 1 (:tests result) (:test-namespaces result)))
+          (is (= '[tmp.c] (:unreached result)))
+          (is (= [] (:warnings result)))))
+      (testing "a check without a change repeats the last result"
+        (let [result (check!)]
+          (is (= :unchanged (:result result)))
+          (is (= :passed (:result (:last result)))))))))
+
+(deftest first-check-uses-git-test
+  ;; Tests that the first check takes the changed files from Git, when it knows them.
+  (with-project project
+    (fn [dir check!]
+      (is (= :unchanged (:result (check! :git-changed #{}))))
+      (write! dir {"tmp/c.clj" "(ns tmp.c)\n(defn h [] 2)"})
+      (is (= '[tmp.c] (:changed (check! :git-changed #{})))))))
+
+(deftest changed-dependency-test
+  ;; Tests that a change to a macro reaches the test through an unchanged namespace, and
+  ;; that a failure has what is necessary to fix it.
+  (with-project project
+    (fn [dir check!]
+      (check!)
+      (reset! (value 'tmp.a/kept) 42)
+      (write! dir {"tmp/a.clj" "(ns tmp.a)\n(defonce kept (atom 0))\n(defmacro one [] 2)"})
+      (let [result  (check!)
+            failure (first (:failures result))]
+        (is (= :tests-failed (:result result)))
+        (is (= {:test     'tmp.b-test/g-test
+                :path     (path-in dir "tmp/b_test.clj")
+                :line     3
+                :context  "g"
+                :expected "(= 1 (b/g))"
+                :actual   "(not (= 1 2))"
+                :output   "seen"}
+               failure))
+        (testing "state in a defonce is kept"
+          (is (= 42 @(value 'tmp.a/kept)))))
+      (testing "a failed test runs again when something else changes"
+        (write! dir {"tmp/c.clj" "(ns tmp.c)\n(defn h [] 3)"})
+        (is (= :tests-failed (:result (check!)))))
+      (testing "the fix passes"
+        (write! dir {"tmp/a.clj" (project "tmp/a.clj")})
+        (is (= :passed (:result (check!))))))))
+
+(deftest missed-change-test
+  ;; Tests the changes that clj-reload does not find.
+  (with-project project
+    (fn [dir check!]
+      (check!)
+      (testing "a change with an old modification time"
+        (write! dir {"tmp/a.clj" "(ns tmp.a)\n(defmacro one [] 5)"})
+        (.setLastModified (io/file dir "tmp/a.clj") 1000)
+        (is (= :tests-failed (:result (check!)))))
+      (testing "a new test file with an old modification time"
+        (write! dir {"tmp/a.clj"      (project "tmp/a.clj")
+                     "tmp/c_test.clj" "(ns tmp.c-test (:require [clojure.test :refer [deftest is]] [tmp.c :as c])) (deftest h-test (is (= 1 (c/h))))"})
+        (.setLastModified (io/file dir "tmp/c_test.clj") 1000)
+        (is (= [:passed 2] ((juxt :result :tests) (check!)))))
+      (testing "a definition that exists only in the REPL"
+        (binding [*ns* (the-ns 'tmp.c) *file* "NO_SOURCE_PATH"]
+          (eval '(defn h [] :repl)))
+        (write! dir {"tmp/b.clj" (str (project "tmp/b.clj") "\n")})
+        (is (= :passed (:result (check!))))
+        (is (= 1 ((value 'tmp.c/h))))))))
+
+(deftest deleted-test-test
+  ;; Tests that a test that is no longer on disk does not run.
+  (with-project project
+    (fn [dir check!]
+      (check!)
+      (write! dir {"tmp/b_test.clj" "(ns tmp.b-test (:require [clojure.test :refer [deftest is]] [tmp.b :as b]))"})
+      (is (= :no-tests (:result (check!))))
+      (io/delete-file (io/file dir "tmp/b_test.clj"))
+      (check!)
+      (is (nil? (find-ns 'tmp.b-test))))))
+
+(deftest unreadable-test
+  ;; Tests that a file that cannot be read is reported, and leaves the process alone.
+  (with-project project
+    (fn [dir check!]
+      (check!)
+      (write! dir {"tmp/b.clj" "(ns tmp.b)\n(defn g [] 9"})
+      (let [{:keys [result errors]} (check!)]
+        (is (= :unreadable result))
+        (is (= (path-in dir "tmp/b.clj") (:path (first errors))))
+        (is (str/includes? (:message (first errors)) "EOF while reading"))
+        (is (= 1 ((value 'tmp.b/g)))))
+      (testing "again, because the file is still not readable"
+        (is (= :unreadable (:result (check!)))))
+      (testing "in a new file that nothing has loaded"
+        (write! dir {"tmp/b.clj" (project "tmp/b.clj")
+                     "tmp/d_test.clj" "(ns tmp.d-test))"})
+        (is (= [(path-in dir "tmp/d_test.clj")] (map :path (:errors (check!)))))))))
+
+(deftest load-failure-test
+  ;; Tests that a load failure names its place, and that the blocked tests run later.
+  (with-project project
+    (fn [dir check!]
+      (check!)
+      (write! dir {"tmp/b.clj" "(ns tmp.b)\n\n(defn g [] (nope))"})
+      (let [{:keys [message] :as result} (check!)]
+        (is (= {:result    :load-failed
+                :namespace 'tmp.b
+                :path      (path-in dir "tmp/b.clj")
+                :line      3
+                :blocked   '[tmp.b-test]}
+               (select-keys result [:result :namespace :path :line :blocked])))
+        (is (str/includes? message "Unable to resolve symbol: nope")))
+      (testing "again, when nothing changed"
+        (is (= :load-failed (:result (check!)))))
+      (testing "and passes when it is fixed"
+        (write! dir {"tmp/b.clj" (project "tmp/b.clj")})
+        (is (= [:passed 1] ((juxt :result :tests) (check!))))))))
+
+(deftest thrown-exception-test
+  ;; Tests that an exception is described with the frames of the project only.
+  (with-project (assoc project
+                       "tmp/b.clj"
+                       "(ns tmp.b)\n(defn g []\n  (throw (ex-info \"no\" {:id 7})))")
+    (fn [_ check!]
+      (let [{:keys [error stack line]} (first (:failures (check!)))]
+        (is (= "clojure.lang.ExceptionInfo: no {:id 7}" error))
+        (is (= 3 line))
+        (is (= "tmp.b/g (b.clj:3)" (first stack)))
+        (is (every? #(str/starts-with? % "tmp.") stack))))))
+
+(deftest fixture-exception-test
+  ;; Tests that an exception in a fixture is a failure of the test namespace.
+  (with-project (update project "tmp/b_test.clj" str
+                        "\n(clojure.test/use-fixtures :once (fn [_] (throw (Exception. \"fixture\"))))")
+    (fn [_ check!]
+      (let [result (check!)]
+        (is (= :tests-failed (:result result)))
+        (is (= 'tmp.b-test (:test (first (:failures result)))))
+        (is (= :tests-failed (:result (check!))))))))
+
+(def ^:private gated-project
+  "A project with a test that waits until the test under way opens the gate."
+  (assoc project
+         "tmp/gate.clj"   "(ns tmp.gate)\n(defonce gate (promise))"
+         "tmp/c.clj"      "(ns tmp.c (:require [tmp.gate :as gate]))\n(defn h []\n  (deref gate/gate))"
+         "tmp/c_test.clj" "(ns tmp.c-test (:require [clojure.test :refer [deftest is]] [tmp.c :as c]))\n(deftest h-test (is (= 1 (c/h))))"))
+
+(def ^:private position
+  (juxt :result :phase :current :finished :selected))
+
+(deftest time-limit-test
+  ;; Tests that a check that runs out of time says where it is, and that the next check
+  ;; continues it.
+  (with-project gated-project
+    (fn [_ check!]
+      (let [result (check! :timeout-ms 1500)]
+        (is (= [:timed-out :test 'tmp.c-test/h-test 1 2] (position result)))
+        (is (some #(str/starts-with? % "tmp.c/h (c.clj:3)") (:stack result))))
+      (is (= [:timed-out :test 'tmp.c-test/h-test 1 2]
+             (position (check! :timeout-ms 200))))
+      (deliver (value 'tmp.gate/gate) 1)
+      (is (= [:passed 2] ((juxt :result :tests) (check!))))
+      (is (= :unchanged (:result (check!)))))))
+
+(deftest outdated-check-test
+  ;; Tests that a change to a file ends a check that still runs, and never gives the
+  ;; result of the old files.
+  (with-project gated-project
+    (fn [dir check!]
+      (is (= :timed-out (:result (check! :timeout-ms 1500))))
+      (write! dir {"tmp/c.clj" "(ns tmp.c)\n(defn h [] 1)"})
+      (testing "while the old test does not end"
+        (is (= [:stuck :test 'tmp.c-test/h-test 1 2]
+               (position (check! :cancel-ms 100))
+               (position (check! :cancel-ms 100)))))
+      (testing "after the old test ends, with a result that is now wrong"
+        (deliver (value 'tmp.gate/gate) :wrong)
+        (is (= [:passed 1] ((juxt :result :tests) (check!))))))))
+
+(deftest slow-load-test
+  ;; Tests that a load that takes too long continues, and the next check uses it.
+  (with-project (update project "tmp/c.clj" str "\n(Thread/sleep 1500)")
+    (fn [_ check!]
+      (is (= [:timed-out :load] ((juxt :result :phase) (check! :timeout-ms 700))))
+      (is (= [:passed 1] ((juxt :result :tests) (check!)))))))
+
+(deftest scripts-test
+  ;; Tests that a file without a namespace does not stop a check.
+  (with-project (assoc project "script.clj" "(require 'clojure.set)\n(println 1)")
+    (fn [_ check!]
+      (is (= :passed (:result (check!)))))))
