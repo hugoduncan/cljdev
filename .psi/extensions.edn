@@ -1,0 +1,8 @@
+{:deps
+ {psi/auto-session-name {}
+  psi/edit-clj          {}
+  psi/mementum          {}
+  psi/ramora            {}
+  psi/work-on           {}
+  psi/metrics           {}
+  psi/dev-http          {}}}
