@@ -3,7 +3,7 @@
  :tasks
  {:init
   (def source-paths
-    ["bases" "components" "development" "projects"
+    ["bases" "benchmarks" "components" "development" "projects"
      "bb.edn" "deps.edn" "workspace.edn"])
 
   code-format
@@ -32,4 +32,8 @@
 
   pre-commit
   {:doc  "Run the commit hooks on all tracked files"
-   :task (shell "pre-commit" "run" "--all-files")}}}
+   :task (shell "pre-commit" "run" "--all-files")}
+
+  test
+  {:doc  "Run the tests of all the bricks with poly"
+   :task (shell "poly" "test" ":all-bricks" ":dev")}}}
