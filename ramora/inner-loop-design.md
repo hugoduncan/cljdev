@@ -13,7 +13,7 @@ The agent runs one shell command in the project:
 
 ```text
 $ cljdev check
-FAILED 1 failure, 14 tests in 3 namespaces ran
+FAILED 1 failure, 1 test in 1 namespace (var selection) ran
 ex.b-test/g-test  test/ex/b_test.clj:12
   expected: (= 1 (b/g))
   actual:   (not (= 1 2))
@@ -55,11 +55,11 @@ that the project defines. The REPL continues to run after the command ends.
 
 ## Steps of a check
 
-1. **Hash** the content of each Clojure file in the classpath directories.
-2. **Find the changed files.** Compare with the hashes of the last check. The first check
-   in a process has no hashes, so it uses the files that Git reports as changed, and
+1. **Read** the content of each Clojure file in the classpath directories.
+2. **Find the changed files.** Compare with the last scan. The first check
+   in a process has no scan, so it uses the files that Git reports as changed, and
    reloads all the project namespaces that are already loaded.
-3. **Read** the files. If a changed file cannot be read, stop with "unreadable".
+3. **Parse** the files. If a changed file cannot be read, stop with "unreadable".
 4. **Select** the changed namespaces, everything that depends on them, and the test
    namespaces among these. The graph comes from the files, so it includes test
    namespaces that are not loaded yet.
@@ -69,7 +69,7 @@ that the project defines. The REPL continues to run after the command ends.
    var was defined only in the REPL, reload all the loaded namespaces.
 7. **Run** the selected tests, and the tests that failed or were blocked before. Failed
    tests run first, then those that are closest to the change.
-8. **Save** the hashes and the failed tests in the process, and return the result.
+8. **Save** the scan and the failed tests in the process, and return the result.
 
 Step 6 is necessary. clj-reload did not reload a changed file with an old modification
 time, and its tests passed against the old code. They failed in a fresh process.
@@ -78,6 +78,19 @@ all of them.
 
 A check that runs out of time continues in the REPL, and the next check waits for it
 ([CLJDEV-D10](../systura/decisions/cljdev/decisions/CLJDEV-D10-limit-the-time-of-an-inner-loop-check.md)).
+
+## Test selection
+
+Compare top-level forms with Git HEAD on the first check and the previous scan later.
+For each changed var, follow `clj-kondo` references backwards until a layer contains
+`deftest` vars. Run every test in that layer, including ties. Combine the selections
+without duplicates. Keep per-file analysis in the REPL for unchanged files. Use
+`clojure.test/test-vars` to retain fixtures. Retry failed tests and run blocked
+namespaces in full.
+
+If `clj-kondo` is missing from the REPL's PATH, a var has no path to a test, or a
+change cannot be traced (including deletions, renames and namespace edits), run the
+whole namespace selection. Neither strategy proves coverage.
 
 ## Why clj-reload
 
@@ -109,5 +122,3 @@ configuration file.
 1. **Unexplained failures:** in psi, a check that continued over seven commands reported
    10 failures in `psi.agent-session.runtime-test`. Two checks of the same change in one
    command did not. The cause is unknown.
-2. **Broad changes:** should a check run only the closest tests, and leave the others to
-   the outer loop? The change in psi needed 7 commands to run all of its tests.

@@ -37,6 +37,10 @@
     (let [result {:result :passed :tests 2 :test-namespaces 1 :reloaded 3}]
       (is (= "PASSED 2 tests in 1 namespace, 3 namespaces reloaded"
              (render/render "/p" result)))
+      (is (str/includes? (render/render "/p" (assoc result :selection :vars))
+                         "(var selection)"))
+      (is (str/includes? (render/render "/p" (assoc result :selection :namespaces))
+                         "(namespace selection)"))
       (is (= 0 (render/exit-code result)))))
   (testing "a failure has a path relative to the directory"
     (let [result {:result :tests-failed :tests 1 :test-namespaces 1

@@ -93,8 +93,9 @@
         (some-> (library-failure sym event) add!)))))
 
 (defn run-namespace!
-  "Runs the tests of the loaded namespace sym and records the results in progress."
-  [progress project-namespace? sym]
+  "Runs tests in sym and records the results in progress. When only is a set of
+   test names, run those vars unless the namespace has its own test hook."
+  [progress project-namespace? sym only]
   (let [out    (StringWriter.)
         report (reporter progress sym project-namespace? out)]
     (swap! progress assoc :current sym)
@@ -104,7 +105,15 @@
               test/*testing-contexts* ()
               test/report             report]
       (try
-        (test/test-ns sym)
+        (let [interns (ns-interns sym)
+              selected (mapv interns (sort only))]
+          ;; A hook owns test execution. Don't bypass it, or silently drop an
+          ;; unresolved test when the compiler and analyzer disagree.
+          (if (and (seq selected) (not (interns 'test-ns-hook))
+                   (every? #(-> % meta :test) selected))
+            (binding [test/*report-counters* (ref test/*initial-report-counters*)]
+              (test/test-vars selected))
+            (test/test-ns sym)))
         (catch Throwable t
           ;; clojure.test catches what a test throws, but not what a fixture throws.
           (report {:type    :error

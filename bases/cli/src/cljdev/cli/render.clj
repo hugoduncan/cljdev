@@ -57,14 +57,19 @@
                     (names (distinct (map :test more))))]))))
 
 (defn- counts
-  [{:keys [tests test-namespaces]}]
-  (str (quantity tests "test") " in " (quantity test-namespaces "namespace")))
+  [{:keys [tests test-namespaces selection]}]
+  (str (quantity tests "test") " in " (quantity test-namespaces "namespace")
+       (case selection
+         :vars " (var selection)"
+         :namespaces " (namespace selection)"
+         "")))
 
 (defn- timed-out-lines
   [dir {:keys [timeout-ms phase current stack failures finished selected]}]
   (concat
    [(str "TIMED OUT after " (quot timeout-ms 1000) " s, "
          (case phase
+           :select "while selecting tests"
            :load (str "while loading " current)
            :test (str "while running " current)
            "while reading the source files"))]

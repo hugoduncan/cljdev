@@ -1,7 +1,7 @@
 # Development loops
 
 cljdev supports two loops. This document defines what we want from them. It does not
-say how to implement them, and neither loop is built yet.
+say how to implement them. Only the inner loop is built.
 
 Both loops serve the same goal: when a loop completes, the agent can take its next step
 without another request. Each request sends the prompt again, so follow-up requests are
@@ -15,14 +15,16 @@ a large part of the
 | **Question** | Did this edit work? | Is the task ready to commit? |
 | **Runs** | After each edit | When the agent thinks that the task is done |
 | **Where** | The running REPL | A fresh process |
-| **Scope** | Changed code and the tests that it affects | The whole workspace: the commit hook checks and all tests |
+| **Scope** | Changed code and selected tests | The whole workspace: the commit hook checks and all tests |
 | **Optimised for** | Few requests and fast answers | Being right |
 | **May miss** | Dynamic dependencies, kept state, load-order problems | Only what the tests and lint do not cover |
 
 ## Inner loop
 
 The agent edits files, then runs a check. The check loads the changed code and its
-dependents, and runs the affected tests.
+dependents, and runs the nearest tests for each changed var. If it cannot trace a
+change, it runs the affected namespaces' tests instead
+([CLJDEV-D14](../systura/decisions/cljdev/decisions/CLJDEV-D14-select-the-nearest-tests-for-each-changed-var.md)).
 
 The files on disk are authoritative
 ([CLJDEV-D7](../systura/decisions/cljdev/decisions/CLJDEV-D7-treat-files-on-disk-as-authoritative.md)).
@@ -43,7 +45,7 @@ A check has exactly one of these results:
 | **Tests failed** | An affected test failed | For each test: name, location, expected value, actual value, and the project's stack frames |
 | **Timed out** | The check reached its time limit. It continues, and the next check waits for it | What runs now, how far the check is, and the failures up to now |
 | **No tests reached** | The code loaded, but no test covers the change | The changed namespaces. This is not a pass |
-| **Passed** | All the affected tests passed | One line, with the number of tests and namespaces |
+| **Passed** | All the selected tests passed | One line, with the number of tests and namespaces |
 | **Nothing changed** | No file changed since the last check, and no failed or blocked tests remain | The last result |
 
 For every result:
@@ -54,7 +56,7 @@ For every result:
 
 ### On completion
 
-The agent knows whether its edit worked. If it did not, the agent has enough
+The agent knows whether its edit passed the selected checks. If not, it has enough
 information to make the next edit.
 
 A pass starts nothing else. The agent makes the next edit or starts the outer loop,

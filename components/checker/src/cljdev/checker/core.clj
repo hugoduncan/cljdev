@@ -3,8 +3,8 @@
 
    The state atom holds, between checks:
      :files      the scan of the last check
-     :pending    a map from the test namespaces that must run again to :failed, or to
-                 :waiting when they were blocked or did not run
+     :pending    test namespace to failed test names, :failed for namespace failures,
+                 or :waiting when blocked or not run
      :last       the last result that had tests
      :running    {:thread :progress :outcome} of a check that ran out of time
 
@@ -12,6 +12,7 @@
    interrupted: an interrupted test can leave its with-redefs in place, and then many
    other tests fail for no reason."
   (:require [cljdev.checker.reload :as reload]
+            [cljdev.checker.selection :as selection]
             [cljdev.checker.source :as source]
             [cljdev.checker.test-run :as test-run]
             [cljdev.checker.text :as text]
@@ -42,7 +43,7 @@
                      (some tests (conj (source/dependents namespaces #{sym}) sym)))
         ;; Run the tests that are most likely to fail first.
         priority   (fn [sym]
-                     [(if (= :failed (get waiting sym)) 0 1)
+                     [(if (and (contains? waiting sym) (not= :waiting (get waiting sym))) 0 1)
                       (get distance sym 0)
                       (str sym)])]
     {:namespaces namespaces
@@ -73,9 +74,14 @@
                      (text/limit 1500))
      :blocked   (vec (sort tests))}))
 
-(defn- failed-namespaces
+(defn- failed-tests
   [failures]
-  (into #{} (map #(symbol (or (namespace (:test %)) (name (:test %))))) failures))
+  (reduce (fn [pending {:keys [test]}]
+            (if-let [n (namespace test)]
+              (update pending (symbol n)
+                      #(if (= :failed %) % (conj (or % #{}) (symbol (name test)))))
+              (assoc pending test :failed)))
+          {} failures))
 
 (defn- add-paths
   "Adds to each failure the path of the file that defines its test."
@@ -87,19 +93,20 @@
 
 (defn- run-tests!
   [progress
-   {:keys [namespaces tests unreached changed pinned]}
+   {:keys [namespaces tests unreached changed pinned selection only]}
    {:keys [loaded warnings]}]
   (let [runnable (filterv test-run/has-tests? tests)]
     (swap! progress assoc :phase :test)
     (doseq [sym runnable
             :while (not (:cancelled? @progress))]
-      (test-run/run-namespace! progress #(contains? namespaces %) sym)
+      (test-run/run-namespace! progress #(contains? namespaces %) sym (get only sym))
       (swap! progress update :finished conj sym))
     (let [{:keys [failures] test-count :tests} @progress]
       {:result          (cond
                           (seq failures)     :tests-failed
                           (zero? test-count) :no-tests
                           :else              :passed)
+       :selection       selection
        :tests           test-count
        :test-namespaces (count runnable)
        :reloaded        (count loaded)
@@ -136,7 +143,7 @@
   (let [first? (nil? before)
         files  (source/scan before dirs)
         paths  (if (and first? git-changed)
-                 (filter files git-changed)
+                 (source/git-paths dirs git-changed)
                  (source/changed-paths before files))
         errors (unreadable files paths)]
     (if (seq errors)
@@ -146,9 +153,11 @@
           (reload/init! dirs))
         (if (and (empty? paths) (empty? pending))
           {:result :unchanged :last last :files files}
-          (assoc (load-and-test! progress first? files
-                                 (select before files paths pending))
-                 :files files))))))
+          (let [baseline (if (and first? git-changed) (source/committed-files paths) before)
+                plan (select baseline files paths pending)
+                _ (swap! progress assoc :phase :select :files files :selected (:tests plan))
+                [indexed narrowed] (selection/narrow baseline files paths pending plan)]
+            (assoc (load-and-test! progress first? indexed narrowed) :files indexed)))))))
 
 (defn- next-state
   "Returns the state after a check that ended with result."
@@ -157,8 +166,8 @@
     files                      (assoc :files files)
     (= :load-failed result)    (assoc :pending (zipmap blocked (repeat :waiting)))
     (#{:tests-failed :passed :no-tests} result)
-    (assoc :pending (zipmap (failed-namespaces failures) (repeat :failed))
-           :last (select-keys outcome [:result :tests :test-namespaces]))))
+    (assoc :pending (failed-tests failures)
+           :last (select-keys outcome [:result :tests :test-namespaces :selection]))))
 
 (defn- cancelled-state
   "Returns the state after a check that was cancelled. Its tests must run again, except
@@ -166,9 +175,8 @@
   [state {:keys [files selected finished failures]}]
   (cond-> state
     files (assoc :files files
-                 :pending (merge (zipmap (remove finished selected) (repeat :waiting))
-                                 (zipmap (failed-namespaces failures)
-                                         (repeat :failed))))))
+                 :pending (merge (failed-tests failures)
+                                 (zipmap (remove finished selected) (repeat :waiting))))))
 
 (defn- checker-namespace?
   [sym]

@@ -25,7 +25,7 @@
    new files. Returns nil when Git cannot say."
   [dir]
   (when-let [root (git-root dir)]
-    (let [changed (git root "diff" "--name-only" "-z" "HEAD")
+    (let [changed (git root "diff" "--no-renames" "--name-only" "-z" "HEAD")
           added   (git root "ls-files" "--others" "--exclude-standard" "-z")]
       (when (and changed added)
         (into #{}

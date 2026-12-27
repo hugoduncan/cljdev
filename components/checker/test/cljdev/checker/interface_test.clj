@@ -251,3 +251,60 @@
   (with-project (assoc project "script.clj" "(require 'clojure.set)\n(println 1)")
     (fn [_ check!]
       (is (= :passed (:result (check!)))))))
+
+(def ^:private selection-project
+  {"tmp/a.clj" "(ns tmp.a)\n(defn f [] 1)\n(defn g [] 2)"
+   "tmp/b.clj" "(ns tmp.b (:require [tmp.a :as a]))\n(defn g [] (a/g))"
+   "tmp/a_test.clj"
+   "(ns tmp.a-test (:require [clojure.test :refer [deftest is]] [tmp.a :as a] [tmp.b :as b]))
+    (defn via-f [] (a/f))
+    (defn via-g [] (b/g))
+    (deftest direct (is (= 1 (a/f))))
+    (deftest also-direct (is (pos? (a/f))))
+    (deftest farther (is (= 1 (via-f))))
+    (deftest indirect (is (= 2 (via-g))))
+    (deftest unrelated (is true))"})
+
+(deftest nearest-tests-test
+  ;; A direct test of f must not hide the more distant test of g.
+  (with-project selection-project
+    (fn [dir check!]
+      (is (= 5 (:tests (check!))))
+      (write! dir {"tmp/a.clj" "(ns tmp.a)\n(defn f [] (inc 0))\n(defn g [] (inc 1))"})
+      (let [result (check!)]
+        (is (= [:passed 3 :vars] ((juxt :result :tests :selection) result))))
+      (testing "an edited test is itself the nearest test"
+        (write! dir {"tmp/a_test.clj" (str/replace (selection-project "tmp/a_test.clj")
+                                                   "(is true)" "(is false)")})
+        (let [result (check!)]
+          (is (= [:tests-failed 1] ((juxt :result :tests) result)))
+          (is (= 'tmp.a-test/unrelated (-> result :failures first :test)))))
+      (is (= [:tests-failed 1] ((juxt :result :tests) (check!))))
+      (testing "a previous failure is not dropped when a different var changes"
+        (write! dir {"tmp/a.clj" (selection-project "tmp/a.clj")})
+        (is (= [:tests-failed 4] ((juxt :result :tests) (check!))))))))
+
+(deftest namespace-fallback-test
+  ;; A trace for one change must not hide another change that needs broader tests.
+  (with-project selection-project
+    (fn [dir check!]
+      (check!)
+      (doseq [content ["(ns tmp.a)\n(defn f [] (inc 0))\n(defn g [] 2)\n(defn unused [] 3)"
+                       "(ns tmp.a)\n(defn f [] 1)\n(defn g [] 2)"
+                       "(ns tmp.a (:require clojure.set))\n(defn f [] (inc 0))\n(defn g [] 2)"]]
+        (write! dir {"tmp/a.clj" content})
+        (is (= [:passed 5 :namespaces] ((juxt :result :tests :selection) (check!))))))))
+
+(deftest selected-test-fixtures-test
+  ;; Both fixture scopes must apply even when only one test of a namespace runs.
+  (with-project (update selection-project "tmp/a_test.clj" str
+                        "\n(def ^:dynamic *a* false)
+                         (def ^:dynamic *b* false)
+                         (clojure.test/use-fixtures :once (fn [t] (binding [*a* true] (t))))
+                         (clojure.test/use-fixtures :each (fn [t] (binding [*b* true] (t))))
+                         (deftest fixture-test (is (and *a* *b*)))")
+    (fn [dir check!]
+      (check!)
+      (let [path "tmp/a_test.clj"]
+        (write! dir {path (str/replace (slurp (io/file dir path)) "(and *a* *b*)" "(and *b* *a*)")})
+        (is (= [:passed 1 :vars] ((juxt :result :tests :selection) (check!))))))))

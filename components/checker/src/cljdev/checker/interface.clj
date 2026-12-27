@@ -8,7 +8,7 @@
   (atom {}))
 
 (defn check!
-  "Reloads the code that changed and runs the tests that it affects. Returns the result.
+  "Reloads changed code and runs selected tests. Returns the result.
    See cljdev.checker.core/check! for the options. The default of :dirs is the
    directories on the classpath."
   [options]

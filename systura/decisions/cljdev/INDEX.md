@@ -27,6 +27,7 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D11 Run the Inner Loop as a Shell Command](decisions/CLJDEV-D11-run-the-inner-loop-as-a-shell-command.md)
 - [CLJDEV-D12 Send the Checker to the Project REPL](decisions/CLJDEV-D12-send-the-checker-to-the-project-repl.md)
 - [CLJDEV-D13 Reload with clj-reload and Verify the Result](decisions/CLJDEV-D13-reload-with-clj-reload-and-verify-the-result.md)
+- [CLJDEV-D14 Select the Nearest Tests for Each Changed Var](decisions/CLJDEV-D14-select-the-nearest-tests-for-each-changed-var.md)
 
 ## Retired choices
 

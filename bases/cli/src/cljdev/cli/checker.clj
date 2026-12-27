@@ -17,6 +17,7 @@
    "clj_reload/core.clj"
    "cljdev/checker/text.clj"
    "cljdev/checker/source.clj"
+   "cljdev/checker/selection.clj"
    "cljdev/checker/reload.clj"
    "cljdev/checker/test_run.clj"
    "cljdev/checker/core.clj"

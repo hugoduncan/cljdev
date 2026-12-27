@@ -3,11 +3,13 @@
    namespaces depend on which.
 
    A scan is a map from the canonical path of a file to a map:
-     :hash         the hash of its content
+     :content      the source for comparison with the next edit
+     :analysis     optional clj-kondo data for this content
      :namespaces   a map from namespace symbol to {:requires :meta}
      :error        {:line :message}, when the file cannot be read"
   (:require [clj-reload.parse :as parse]
             [clojure.java.io :as io]
+            [clojure.java.shell :as shell]
             [clojure.string :as str])
   (:import (clojure.lang LineNumberingPushbackReader)
            (java.io File StringReader)))
@@ -45,25 +47,51 @@
           {:namespaces {}}
           {:error (read-error reader e)})))))
 
+(defn git-paths
+  "Includes deletions in classpath directories, even when their parents are gone."
+  [dirs paths]
+  (let [prefixes (mapv #(str (.getCanonicalPath (io/file %)) File/separator) dirs)]
+    (into #{} (filter (fn [path]
+                        (and (re-find #"\.cljc?$" path)
+                             (some #(str/starts-with? path %) prefixes)))) paths)))
+
+(defn committed-files
+  "Returns the previous source and namespace of changed paths on the first check.
+   An untracked file has no baseline, so it requires namespace selection."
+  [paths]
+  (when (seq paths)
+    (let [{:keys [exit out]} (shell/sh "git" "rev-parse" "--show-toplevel")]
+      (when (zero? exit)
+        (let [root (str (str/trim out) File/separator)]
+          (into {}
+                (keep (fn [path]
+                        (when (str/starts-with? path root)
+                          (let [revision (str "HEAD:" (subs path (count root)))
+                                result (shell/sh "git" "show" revision)
+                                content (:out result)]
+                            (when (zero? (:exit result))
+                              [path (assoc (parse-content path content) :content content)])))))
+                paths))))))
+
 (defn scan
   "Returns the scan of the Clojure files in dirs.
-   Reads again only the files whose content differs from the previous scan."
+   Parses again only the files whose content differs from the previous scan."
   [previous dirs]
   (into {}
         (map (fn [path]
                (let [content (slurp path)
                      known   (get previous path)]
-                 [path (if (= (hash content) (:hash known))
+                 [path (if (= content (:content known))
                          known
                          (assoc (parse-content path content)
-                                :hash (hash content)))])))
+                                :content content))])))
         (clojure-paths dirs)))
 
 (defn changed-paths
   "Returns the paths of the files that were added, deleted or changed."
   [before after]
   (into #{}
-        (remove #(= (get-in before [% :hash]) (get-in after [% :hash])))
+        (remove #(= (get-in before [% :content]) (get-in after [% :content])))
         (concat (keys before) (keys after))))
 
 (defn namespaces

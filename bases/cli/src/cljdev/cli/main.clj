@@ -10,8 +10,9 @@
 (def ^:private usage
   "Usage: cljdev check [--timeout SECONDS]
 
-Reloads the Clojure code that changed in the project's REPL, and runs the tests
-that it affects. Starts a REPL when there is none.
+Reloads changed code in the project REPL (starting one if necessary).
+Runs the nearest tests for each changed var using clj-kondo, or the affected
+namespaces' tests when analysis is unavailable or inconclusive.
 
   --timeout SECONDS   time limit, 20 by default. Keep it shorter than the
                       timeout of the tool that runs this command.
