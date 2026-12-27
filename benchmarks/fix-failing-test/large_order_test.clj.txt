@@ -1,0 +1,43 @@
+(ns cljdev.benchmark-invoice.large-order-test
+  (:require [clojure.test :refer [deftest is testing]]
+            [cljdev.benchmark-invoice.interface :as invoice]))
+
+(def ^:private price-list
+  {"atlas"   {:category :books :unit-cents 1850}
+   "novel"   {:category :books :unit-cents 850}
+   "poems"   {:category :books :unit-cents 850}
+   "diary"   {:category :supplies :unit-cents 850}
+   "pen"     {:category   :supplies
+              :unit-cents 150
+              :breaks     [{:at 10 :unit-cents 120}]}
+   "stapler" {:category :supplies :unit-cents 1275}
+   "folder"  {:category :supplies :unit-cents 425}
+   "mug"     {:category :kitchen :unit-cents 850}
+   "cup"     {:category :kitchen :unit-cents 850}
+   "jar"     {:category :kitchen :unit-cents 425}
+   "kettle"  {:category :kitchen :unit-cents 3499}})
+
+(deftest large-order-test
+  ;; An order for a whole office, with every kind of price and promotion.
+  (testing "invoice for a large order"
+    (testing "has the correct total"
+      (is (= 19760
+             (->> {:lines      [{:sku "novel" :quantity 1}
+                                {:sku "mug" :quantity 2}
+                                {:sku "diary" :quantity 2}
+                                {:sku "poems" :quantity 2}
+                                {:sku "pen" :quantity 12}
+                                {:sku "cup" :quantity 2}
+                                {:sku "atlas" :quantity 1}
+                                {:sku "folder" :quantity 4}
+                                {:sku "stapler" :quantity 1}
+                                {:sku "jar" :quantity 4}
+                                {:sku "kettle" :quantity 1}]
+                   :promotions [{:type     :category-percent
+                                 :category :kitchen
+                                 :percent  10}
+                                {:type :order-amount :cents 1100}]
+                   :tax-rates  {:books 0 :supplies 20 :kitchen 20}}
+                  (invoice/invoice price-list)
+                  :totals
+                  :total-cents))))))

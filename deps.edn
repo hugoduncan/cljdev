@@ -2,9 +2,11 @@
 
  :aliases
  {:dev {:extra-paths ["development/src"]
-        :extra-deps {cljdev/benchmark-inventory {:local/root "components/benchmark-inventory"}}}
+        :extra-deps {cljdev/benchmark-inventory {:local/root "components/benchmark-inventory"}
+                     cljdev/benchmark-invoice   {:local/root "components/benchmark-invoice"}}}
 
-  :test {:extra-paths ["components/benchmark-inventory/test"]
+  :test {:extra-paths ["components/benchmark-inventory/test"
+                       "components/benchmark-invoice/test"]
          :extra-deps {}}
 
   :nrepl {:extra-deps {nrepl/nrepl {:mvn/version "1.8.0"}}
