@@ -1,5 +1,15 @@
-{:paths ["src"]
- :deps {org.clojure/clojure {:mvn/version "1.13.0-alpha12"}}
+{:deps {org.clojure/clojure {:mvn/version "1.13.0-alpha12"}}
+
  :aliases
- {:nrepl {:extra-deps {nrepl/nrepl {:mvn/version "1.8.0"}}
-          :main-opts ["-m" "nrepl.cmdline"]}}}
+ {:dev {:extra-paths ["development/src"]
+        :extra-deps {}}
+
+  :test {:extra-paths []
+         :extra-deps {}}
+
+  :nrepl {:extra-deps {nrepl/nrepl {:mvn/version "1.8.0"}}
+          :main-opts ["-m" "nrepl.cmdline"]}
+
+  :poly {:main-opts ["-m" "polylith.clj.core.poly-cli.core"]
+         :jvm-opts ["--enable-native-access=ALL-UNNAMED"]
+         :extra-deps {polylith/clj-poly {:mvn/version "0.3.33"}}}}}

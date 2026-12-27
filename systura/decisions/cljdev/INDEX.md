@@ -16,7 +16,13 @@ repository. The definitions are authoritative; this page is navigation.
 
 - [CLJDEV-D1 Keep Project Decisions in the cljdev Model](decisions/CLJDEV-D1-keep-project-decisions-in-the-cljdev-model.md)
 - [CLJDEV-D2 Use Clojure 1.13.0-alpha12](decisions/CLJDEV-D2-use-clojure-1-13-0-alpha12.md)
-- [CLJDEV-D3 Start the Project REPL from an nrepl Alias](decisions/CLJDEV-D3-start-the-project-repl-from-an-nrepl-alias.md)
+- [CLJDEV-D4 Adopt Project Tooling Setup](decisions/CLJDEV-D4-adopt-project-tooling-setup.md)
+- [CLJDEV-D5 Use a Polylith Layout](decisions/CLJDEV-D5-use-a-polylith-layout.md)
+- [CLJDEV-D6 Start the Project REPL with Development Paths](decisions/CLJDEV-D6-start-the-project-repl-with-development-paths.md)
+
+## Retired choices
+
+- [CLJDEV-D3 Start the Project REPL from an nrepl Alias](decisions/archived/CLJDEV-D3-start-the-project-repl-from-an-nrepl-alias.md), replaced by CLJDEV-D6
 
 ## Open questions
 

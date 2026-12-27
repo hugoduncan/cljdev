@@ -1,3 +1,5 @@
 CLJDEV-D1	cljdev	Keep Project Decisions in the cljdev Model	systura/decisions/cljdev/decisions/CLJDEV-D1-keep-project-decisions-in-the-cljdev-model.md
 CLJDEV-D2	cljdev	Use Clojure 1.13.0-alpha12	systura/decisions/cljdev/decisions/CLJDEV-D2-use-clojure-1-13-0-alpha12.md
-CLJDEV-D3	cljdev	Start the Project REPL from an nrepl Alias	systura/decisions/cljdev/decisions/CLJDEV-D3-start-the-project-repl-from-an-nrepl-alias.md
+CLJDEV-D4	cljdev	Adopt Project Tooling Setup	systura/decisions/cljdev/decisions/CLJDEV-D4-adopt-project-tooling-setup.md
+CLJDEV-D5	cljdev	Use a Polylith Layout	systura/decisions/cljdev/decisions/CLJDEV-D5-use-a-polylith-layout.md
+CLJDEV-D6	cljdev	Start the Project REPL with Development Paths	systura/decisions/cljdev/decisions/CLJDEV-D6-start-the-project-repl-with-development-paths.md

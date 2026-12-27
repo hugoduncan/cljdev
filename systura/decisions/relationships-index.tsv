@@ -1,2 +1,5 @@
 CLJDEV-D1	addresses	CLJDEV-R1
+CLJDEV-D5	depends-on	CLJDEV-D4
+CLJDEV-D6	depends-on	CLJDEV-D5
+CLJDEV-D6	replaces	CLJDEV-D3
 CLJDEV-R2	depends-on	CLJDEV-Q1

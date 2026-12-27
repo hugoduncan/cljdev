@@ -1,7 +1,7 @@
 {:version 1
  :agent-session
  {:project-nrepl
-  {:start-command ["clojure" "-M:nrepl"]}
+  {:start-command ["clojure" "-M:dev:test:nrepl"]}
   :session-profiles
   {:sub-agent
    {:model-provider "anthropic"

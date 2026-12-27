@@ -1,0 +1,35 @@
+# Commit hooks. Install with: bb install-hooks
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+  - repo: local
+    hooks:
+      # The code gates run on the full source tree when a commit includes a
+      # Clojure or EDN file.
+      - id: code-format
+        name: code-format
+        entry: bb code-format check
+        language: system
+        files: &clojure-files '\.(clj[cs]?|bb|edn)$'
+        exclude: &not-source '^\.psi/'
+        pass_filenames: false
+      - id: code-lint
+        name: code-lint
+        entry: bb code-lint
+        language: system
+        files: *clojure-files
+        exclude: *not-source
+        pass_filenames: false
+      # Check every document on every commit, as moving or deleting a file can
+      # break links in documents that are not part of the commit.
+      - id: link-lint
+        name: link-lint
+        entry: bb link-lint
+        language: system
+        pass_filenames: false
+        always_run: true

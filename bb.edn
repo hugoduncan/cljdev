@@ -1,0 +1,35 @@
+{:deps {io.github.hugoduncan/bb-task-lib
+        {:git/sha "cc0a059caaf6925f447b7f453770a0a9645e2760"}}
+ :tasks
+ {:init
+  (def source-paths
+    ["bases" "components" "development" "projects"
+     "bb.edn" "deps.edn" "workspace.edn"])
+
+  code-format
+  {:doc      "Check or fix Clojure and EDN formatting with cljfmt: code-format [check|fix] [path ...]"
+   :requires ([hugoduncan.bb-task-lib.cljfmt :as cljfmt])
+   :task     (cljfmt/run {:default-paths source-paths})}
+
+  code-lint
+  {:doc      "Lint with clj-kondo: code-lint [path ...]. --copy-configs imports the configs of dependencies"
+   :requires ([hugoduncan.bb-task-lib.clj-kondo :as clj-kondo])
+   :task     (clj-kondo/run {:default-paths source-paths})}
+
+  install-hooks
+  {:doc  "Install the git commit hooks"
+   :task (shell "pre-commit" "install")}
+
+  link-lint
+  {:doc      "Check links in documents with lychee, offline (defaults to .)"
+   :requires ([hugoduncan.bb-task-lib.lychee :as lychee])
+   :task     (lychee/run)}
+
+  outdated
+  {:doc      "Report or upgrade outdated dependencies with antq: outdated [--upgrade]"
+   :requires ([hugoduncan.bb-task-lib.outdated :as outdated])
+   :task     (outdated/run)}
+
+  pre-commit
+  {:doc  "Run the commit hooks on all tracked files"
+   :task (shell "pre-commit" "run" "--all-files")}}}
