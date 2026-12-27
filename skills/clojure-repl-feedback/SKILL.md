@@ -1,6 +1,6 @@
 ---
 name: clojure-repl-feedback
-description: Implement, debug, and refactor Clojure code using short edit/evaluate/test cycles in a persistent REPL. Use when changing Clojure source or tests, investigating failures, or validating behaviour in a project with a REPL or nREPL available.
+description: Implement, debug, and refactor Clojure code using short edit/evaluate/test cycles in a persistent REPL. Use when changing Clojure source or tests, investigating failures, or validating behaviour in a project REPL available.
 ---
 
 # Clojure REPL Feedback
@@ -9,8 +9,8 @@ Minimize time from a source change to a reliable, actionable verdict.
 
 ## Setup
 
-- Use the project's nREPL, evaluation tools, test runner, aliases, and reload conventions. Verify the REPL is connected to the intended project and has the required test dependencies.
-- Keep the nREPL JVM running across iterations. If no connection is available, start a project REPL if practical; otherwise use the smallest available command-line check.
+- Use the project's REPL, evaluation tools, test runner, aliases, and reload conventions. Verify the REPL is connected to the intended project and has the required test dependencies.
+- Keep the REPL JVM running across iterations. If no connection is available, start a project REPL if practical; otherwise use the smallest available command-line check.
 - Identify the observable behaviour to verify. For a bug, reproduce it with a failing test or expression before fixing it when feasible.
 
 ## Inner loop
