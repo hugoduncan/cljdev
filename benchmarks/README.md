@@ -8,6 +8,7 @@ defines the measure and how to isolate it by model.
 |---|---|---|
 | [add-function](add-function/prompt.md) | `components/benchmark-inventory` | Add a function with tests |
 | [fix-failing-test](fix-failing-test/prompt.md) | `components/benchmark-invoice` | Find and fix the cause of a failing test |
+| [find-distant-cause](find-distant-cause/prompt.md) | psi, at an old commit | Find a real bug in a large project from its symptom |
 
 The source of `benchmark-invoice` has a deliberate bug that its committed tests do not
 find. Do not fix it, and do not describe it outside `benchmarks/`, because a sub-agent
@@ -33,6 +34,12 @@ Do these steps from the measuring session.
      components/benchmark-invoice/test/cljdev/benchmark_invoice/large_order_test.clj
    ```
 
+   For `find-distant-cause`, export the psi source to `/private/tmp/bench/psi`:
+
+   ```sh
+   benchmarks/find-distant-cause/setup.sh PATH-TO-PSI-REPOSITORY
+   ```
+
 2. Copy `.psi/metrics.edn` to a temporary file.
 3. Give the exact text of the task's `prompt.md` to the `sub-agent` workflow, with
    `delegate` in `sync` mode. Add nothing to it.
@@ -45,14 +52,20 @@ Do these steps from the measuring session.
    git status --short   # only the fixture has changed
    ```
 
+   For `find-distant-cause`, run `benchmarks/find-distant-cause/check.sh` instead.
+
 6. Do this before the next run, because psi drops the sub-agent's session later. Get
    the session ID from `:psi.runtime-session/list` with `psi-tool`. For that session,
-   query `:psi.agent-session/usage-cost-total` for the price, and
-   `:psi.agent-session/recent-tool-calls`. Confirm that the sub-agent did not read
-   `benchmarks/`. If it did, discard the run.
+   query `:psi.agent-session/usage-cost-total` for the price. For all the tool calls,
+   query `:psi.tool-lifecycle.summary/parsed-args` in
+   `:psi.agent-session/tool-lifecycle-summaries`. Do not use `recent-tool-calls`,
+   because it has only the last 15. Confirm that the sub-agent did not read
+   `benchmarks/` or, for `find-distant-cause`, another copy of psi. If it did, discard
+   the run.
 7. Record the run in the task's `results.md`. Say whether the prompt cache was cold:
    the first request then has no cache read tokens. Compare the price only with runs
    that started in the same cache state.
 8. Remove the result with `git restore` and `git clean` on the fixture's directory.
+   For `find-distant-cause`, run `setup.sh` again.
    Then run `bb code-lint`, because the clj-kondo cache in `.clj-kondo/.cache` keeps
    names from the result.
