@@ -17,4 +17,3 @@ repository. The definitions are authoritative; this page is navigation.
 
 1. **Purpose:** what must cljdev do, and for whom? No definition states this yet.
 2. **Clojure version:** why an alpha release? See CLJDEV-D2.
-3. **Recording threshold:** which decisions are significant enough to record? See CLJDEV-R1.

@@ -25,4 +25,4 @@ Expected: there is one place to look for project decisions. If the model must be
 
 ## Relationships
 
-- Addresses: [CLJDEV-R1@1 — Record Project Decisions with Systura](../requirements/CLJDEV-R1-record-project-decisions-with-systura.md)
+- Addresses: [CLJDEV-R1@2 — Record Project Decisions with Systura](../requirements/CLJDEV-R1-record-project-decisions-with-systura.md)
