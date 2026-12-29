@@ -15,20 +15,9 @@ description: Use cljdev check and a persistent REPL for short edit/test cycles w
 
 In the cljdev checkout itself, use `bb --config projects/cljdev/bb.edn -m cljdev.cli.main check`.
 
+If `cljdev` is unavailable or you need to run a specific test, see [Focused checks and fallback](references/focused-checks-and-fallback.md).
+
 Only for setup: [Install cljdev as a project-local bb task](references/install-bb-task.md).
-
-## Focused checks and fallback
-
-Use the project's REPL, reload conventions and test runner when `cljdev` is unavailable or a specific test is needed. For simple, side-effect-free namespaces:
-
-```clojure
-(require 'example.core :reload)
-(require 'example.core-test :reload)
-(clojure.test/run-test-var #'example.core-test/g-test)
-;; Or run the namespace: (clojure.test/run-tests 'example.core-test)
-```
-
-Don't call a `deftest` directly: that skips fixtures. Reload dependents after macro, protocol or type changes. Use project lifecycle functions for stateful components. Restart if stale definitions, retained instances or classpath changes prevent a reliable check.
 
 ## Outer loop
 
