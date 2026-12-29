@@ -6,3 +6,5 @@ Use systura to record project decisions that will affect more than the current s
 
 This is a Polylith workspace. Use `bb tasks` to list the project tasks. Commit hooks run
 the format, lint and link checks; `bb code-format fix` repairs formatting.
+
+Work independently.
