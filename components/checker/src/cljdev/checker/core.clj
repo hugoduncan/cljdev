@@ -16,6 +16,7 @@
             [cljdev.checker.source :as source]
             [cljdev.checker.test-run :as test-run]
             [cljdev.checker.text :as text]
+            [cljdev.graph.interface :as graph]
             [clojure.main :as main]
             [clojure.set :as set]
             [clojure.string :as str]))
@@ -32,15 +33,16 @@
         existing   #(into #{} (filter namespaces) %)
         changed    (set/union (source/defined-in before paths)
                               (source/defined-in files paths))
-        distance   (merge (source/distances namespaces changed)
-                          (zipmap (existing changed) (repeat 0)))
-        affected   (set (keys distance))
+        requires   (graph/from-dependencies (update-vals namespaces :requires))
+        impact     #(graph/distances requires :callers %)
+        distance   (impact changed)
+        ;; Deleted namespaces are still roots, but cannot themselves be loaded.
+        affected   (existing (keys distance))
         pending    (existing (keys waiting))
         reloadable (reload/reloadable namespaces (set/union affected pending))
-        testing    (source/dependents namespaces '#{clojure.test})
+        testing    (existing (keys (impact '#{clojure.test})))
         tests      (set/union pending (set/intersection affected testing))
-        reached?   (fn [sym]
-                     (some tests (conj (source/dependents namespaces #{sym}) sym)))
+        reached?   #(seq (graph/nearest requires :callers [%] tests))
         ;; Run the tests that are most likely to fail first.
         priority   (fn [sym]
                      [(if (and (contains? waiting sym) (not= :waiting (get waiting sym))) 0 1)

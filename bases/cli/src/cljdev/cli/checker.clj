@@ -15,6 +15,8 @@
    "clj_reload/parse.clj"
    "clj_reload/keep.clj"
    "clj_reload/core.clj"
+   "cljdev/graph/analysis.clj"
+   "cljdev/graph/interface.clj"
    "cljdev/checker/text.clj"
    "cljdev/checker/source.clj"
    "cljdev/checker/selection.clj"
@@ -27,7 +29,7 @@
   "Returns source with the checker's namespaces moved below cljdev.injected.
    Keeps keywords that projects use, such as :clj-reload/keep."
   [source]
-  (str/replace source #"\b(clj-reload|cljdev\.checker)\." "cljdev.injected.$1."))
+  (str/replace source #"\b(clj-reload|cljdev\.checker|cljdev\.graph)\." "cljdev.injected.$1."))
 
 (defn- sources
   []

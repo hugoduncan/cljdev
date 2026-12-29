@@ -1,0 +1,62 @@
+(ns cljdev.graph.interface-test
+  (:require [cljdev.graph.interface :as graph]
+            [clojure.java.io :as io]
+            [clojure.test :refer [deftest is testing]])
+  (:import (java.nio.file Files)
+           (java.nio.file.attribute FileAttribute)))
+
+(deftest traversal-test
+  ;; A cycle and two paths to the same node must not inflate impact or hide ties.
+  (let [g (graph/from-dependencies '{app #{left right} left #{base} right #{base}
+                                     base #{left} other #{}})]
+    (testing "shortest distances in either direction, including each root"
+      (is (= '{base 0 left 1 right 1 app 2} (graph/distances g :callers '[base])))
+      (is (= '{app 0 left 1 right 1 base 2} (graph/distances g :dependencies '[app])))
+      (is (= '{left 0 right 0 base 1 app 1} (graph/distances g :callers '[left right]))))
+    (testing "all matches in the nearest layer only"
+      (is (= '#{left right} (graph/nearest g :callers '[base] '#{app left right})))
+      (is (= '#{app} (graph/nearest g :dependencies '[app] '#{app base})))
+      (is (empty? (graph/nearest g :callers '[base] '#{other}))))))
+
+(defn- with-sources
+  [f]
+  (let [dir (.toFile (Files/createTempDirectory "graph" (into-array FileAttribute [])))
+        a (.getCanonicalPath (io/file dir "a.clj"))
+        b (.getCanonicalPath (io/file dir "b.clj"))]
+    (try
+      (spit a "(ns a)\n(defn f [] 1)\n(defn g [] (f))")
+      (spit b "(ns b (:require [a :as a]))\n(defn h [] (+ (a/f) (a/f) (a/g)))")
+      (f a b)
+      (finally
+        (run! io/delete-file [a b dir])))))
+
+(deftest var-graph-test
+  ;; A snapshot answers queries about unloaded code even after the source changes.
+  (with-sources
+    (fn [a b]
+      (let [g (graph/build [a b])]
+        (spit b "(ns b)")
+        (is (= {:defined-by 'clojure.core/defn :filename a :row 2 :col 1}
+               (graph/definition g 'a/f)))
+        (is (= '#{a/g b/h} (graph/callers g 'a/f)))
+        (is (= '#{a/f a/g} (graph/dependencies g 'b/h)))
+        (is (empty? (graph/callers g 'b/h)))
+        (is (nil? (graph/definition g 'b/unknown)))))))
+
+(deftest incremental-test
+  ;; The caller controls invalidation and the set of files visible in a query.
+  (with-sources
+    (fn [a b]
+      (let [indexed (graph/index-files {} [a b])
+            subset (graph/from-files (select-keys indexed [a]))]
+        (is (= '#{a/g} (graph/callers subset 'a/f)))
+        (spit b "(ns b (:require [a :as a])) (defn h [] (a/g))")
+        (let [fresh (graph/index-files (dissoc indexed b) [a b])
+              g (graph/from-files fresh)]
+          (is (identical? (indexed a) (fresh a)))
+          (is (= '#{a/g} (graph/callers g 'a/f)))
+          (is (= '#{b/h} (graph/callers g 'a/g))))
+        (testing "incomplete analysis cannot be mistaken for no callers"
+          (is (thrown? clojure.lang.ExceptionInfo (graph/from-files (assoc indexed b {}))))
+          (spit b "(+ 1 2)")
+          (is (thrown? clojure.lang.ExceptionInfo (graph/build [a b]))))))))

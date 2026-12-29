@@ -3,6 +3,7 @@
  :aliases
  {:dev {:extra-paths ["development/src"]
         :extra-deps {cljdev/checker             {:local/root "components/checker"}
+                     cljdev/graph               {:local/root "components/graph"}
                      cljdev/cli                 {:local/root "bases/cli"}
                      cljdev/nrepl-client        {:local/root "components/nrepl-client"}
                      cljdev/benchmark-inventory {:local/root "components/benchmark-inventory"}
@@ -11,7 +12,8 @@
   :test {:extra-paths ["bases/cli/test"
                        "components/benchmark-inventory/test"
                        "components/benchmark-invoice/test"
-                       "components/checker/test"]
+                       "components/checker/test"
+                       "components/graph/test"]
          :extra-deps {}}
 
   :nrepl {:extra-deps {nrepl/nrepl {:mvn/version "1.8.0"}}

@@ -42,9 +42,9 @@ project took 0.16 s, or 1.6 s when it also had to start the REPL.
 The command finds the REPL with `.nrepl-port`. It confirms that the REPL process belongs
 to this project before it uses it.
 
-The command sends the source of the checker and of clj-reload over nREPL, once for each
-REPL process. The project's `deps.edn` does not change. The checker therefore uses only
-Clojure and clj-reload
+The command sends the checker, the [graph component](dependency-graph.md) and
+clj-reload as source over nREPL, once for each REPL process. The project's
+`deps.edn` does not change
 ([CLJDEV-D12](../systura/decisions/cljdev/decisions/CLJDEV-D12-send-the-checker-to-the-project-repl.md)).
 
 The command puts the namespaces that it sends below `cljdev.injected`. A project can thus

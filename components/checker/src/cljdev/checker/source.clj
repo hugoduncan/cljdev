@@ -112,31 +112,6 @@
   [scan paths]
   (into #{} (mapcat #(keys (get-in scan [% :namespaces]))) paths))
 
-(defn distances
-  "Returns a map from each namespace that depends on any of the syms to the length of
-   its shortest path to one of them. The syms do not need to be in the project."
-  [namespaces syms]
-  (let [direct (reduce (fn [result [sym required]]
-                         (update result required (fnil conj #{}) sym))
-                       {}
-                       (for [[sym {:keys [requires]}] namespaces
-                             required requires]
-                         [sym required]))]
-    (loop [found    {}
-           distance 1
-           frontier (set syms)]
-      (let [added (into #{} (comp (mapcat direct) (remove found)) frontier)]
-        (if (empty? added)
-          found
-          (recur (into found (map #(vector % distance)) added)
-                 (inc distance)
-                 added))))))
-
-(defn dependents
-  "Returns the namespaces that depend on any of the syms, directly or not."
-  [namespaces syms]
-  (set (keys (distances namespaces syms))))
-
 (defn path-of-source
   "Returns the path in the scan of a source that the compiler names, such as a/b.clj."
   [scan source]

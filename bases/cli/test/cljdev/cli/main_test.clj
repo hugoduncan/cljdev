@@ -21,6 +21,7 @@
   ;; the metadata that projects use for clj-reload still works.
   (is (= "(ns cljdev.injected.clj-reload.keep (:require [cljdev.injected.cljdev.checker.core]))"
          (checker/rename "(ns clj-reload.keep (:require [cljdev.checker.core]))")))
+  (is (= "cljdev.injected.cljdev.graph.interface" (checker/rename "cljdev.graph.interface")))
   (is (= ":clj-reload/keep" (checker/rename ":clj-reload/keep"))))
 
 (defn- failure
