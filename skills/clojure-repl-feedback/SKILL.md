@@ -7,26 +7,15 @@ description: Use cljdev check and a persistent REPL for short edit/test cycles w
 
 ## Inner loop
 
-1. Identify the behaviour to verify. For a bug, reproduce it with a failing test or expression when feasible.
-2. Save one coherent change to disk. Files are authoritative; REPL-only definitions can disappear.
-3. From the project root, run `cljdev check` after the edit, in the same shell request when practical. In the cljdev checkout, run this without installing it:
+1. Save one change. For a bug, start with a failing test when practical.
+2. From the project root, run `bb cljdev check` (project task) or `cljdev check` (installed command). It reloads changes and runs relevant tests in the project REPL.
+3. Read the verdict and warnings. Fix failures and repeat. Confirm the tests exercised the intended behaviour.
 
-   ```sh
-   bb --config projects/cljdev/bb.edn -m cljdev.cli.main check
-   ```
+`NOTHING CHANGED` and `NO TESTS REACHED` don't verify the change. Run or add a focused test. For `TIMED OUT`, rerun the command to wait.
 
-4. Read the verdict and warnings. Fix the cause and repeat. Don't manually reload or run the full suite before each check.
+In the cljdev checkout itself, use `bb --config projects/cljdev/bb.edn -m cljdev.cli.main check`.
 
-The command reuses the project's nREPL or starts one. It reloads changed namespaces and dependents. With `clj-kondo`, it follows references back from **each changed var** to the nearest layer of `deftest` vars and runs their union. An edited test selects itself. If analysis is unavailable or inconclusive, it runs affected test namespaces instead. Failed and blocked tests are retried.
-
-| Verdict | Next step |
-|---|---|
-| `PASSED` (0) | Only the selected tests passed. Check that they exercised the intended behaviour. |
-| `NOTHING CHANGED` (0) | No new tests ran. To reproduce a failure on a clean checkout, run the target test explicitly. |
-| `UNREADABLE`, `LOAD FAILED`, `FAILED` (1) | Start with the reported location, cause or assertion. Don't rely on old REPL values after a load failure. |
-| `TIMED OUT` (1) | The check continues. Run the command again to wait. For slow checks use `cljdev check --timeout 60` (default 20 seconds) with a longer shell timeout. |
-| `NO TESTS REACHED` (2) | Not a pass. Check the test classpath, then run or add a relevant test if needed. |
-| Cannot check (3) | Follow the diagnostic. If the checker is unavailable, use the fallback below. |
+Only for setup: [Install cljdev as a project-local bb task](references/install-bb-task.md).
 
 ## Focused checks and fallback
 
