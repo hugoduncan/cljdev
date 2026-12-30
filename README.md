@@ -86,6 +86,20 @@ The first check looks for changes against Git
 See [how a check works](ramora/inner-loop-design.md) for test selection, exit
 codes and limitations.
 
+## Run all tests in the REPL
+
+```sh
+bb cljdev test
+```
+
+This command starts or reuses the same REPL as `check`. It reloads saved
+changes and runs all `clojure.test` tests in the project classpath directories,
+even if nothing changed. The next `check` retries any failures.
+
+Use `bb cljdev test --timeout 60` to wait up to 60 seconds instead of 20.
+If the run times out, repeat the command to wait for it. The REPL can retain
+state, so still run the full suite in a fresh process before committing.
+
 ## Find public functions without a direct test
 
 ```sh

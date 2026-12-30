@@ -242,6 +242,13 @@
       (is (= [:passed 2] ((juxt :result :tests) (check!))))
       (is (= :unchanged (:result (check!)))))))
 
+(deftest full-run-after-timeout-test
+  ;; Finishing an earlier selective check does not satisfy a request for all tests.
+  (with-blocked-check gated-project
+    (fn [_ check! gate]
+      (deliver gate 1)
+      (is (= [:passed 2 :all] ((juxt :result :tests :selection) (check! :all? true)))))))
+
 (deftest outdated-check-test
   ;; Tests that a change to a file ends a check that still runs, and never gives the
   ;; result of the old files.
@@ -283,6 +290,26 @@
     (deftest farther (is (= 1 (via-f))))
     (deftest indirect (is (= 2 (via-g))))
     (deftest unrelated (is true))"})
+
+(deftest all-tests-test
+  ;; A full run includes tests that a previous check did not load or select.
+  (with-project (assoc selection-project "tmp/b_test.clj"
+                       "(ns tmp.b-test (:require [clojure.test :refer [deftest is]]))
+                        (deftest independent (is true))")
+    (fn [dir check!]
+      (let [all! #(check! :all? true)
+            summary (juxt :result :tests :test-namespaces :selection)]
+        (is (= :unchanged (:result (check! :git-changed #{}))))
+        (is (= [:passed 6 2 :all] (summary (all!))))
+        (let [again (all!)]
+          (is (= [:passed 6 2 :all] (summary again)))
+          (is (= 0 (:reloaded again))))
+        (write! dir {"tmp/a.clj" "(ns tmp.a) (defn f [] 0) (defn g [] 2)"})
+        (is (= [:tests-failed 6 2 :all] (summary (all!))))
+        (is (= [:tests-failed 3 1 :vars] (summary (check!))))
+        (write! dir {"tmp/a.clj" (selection-project "tmp/a.clj")})
+        (is (= [:passed 6 2 :all] (summary (all!))))
+        (is (= :unchanged (:result (check!))))))))
 
 (deftest nearest-tests-test
   ;; A direct test of f must not hide the more distant test of g.

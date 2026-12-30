@@ -24,6 +24,11 @@ The timeout tests in `cljdev.checker.interface-test` use `with-blocked-check`.
 The first timeout can occur in any phase. Wait for the gate before checking
 progress.
 
+`bb cljdev test` runs all tests in the same project REPL as `check`
+([CLJDEV-D23](../systura/decisions/cljdev/decisions/CLJDEV-D23-run-all-tests-in-the-project-repl.md)).
+`:all? true` skips Git and var selection. A prior `check` can have scanned
+but not loaded the tests and their dependencies.
+
 `bb test` runs all brick tests once in the development project
 ([CLJDEV-D21](../systura/decisions/cljdev/decisions/CLJDEV-D21-run-all-brick-tests-once.md)).
 Use `poly test :all-bricks :dev` to check both project classpaths.

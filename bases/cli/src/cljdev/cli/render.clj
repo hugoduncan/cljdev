@@ -60,6 +60,7 @@
   [{:keys [tests test-namespaces selection]}]
   (str (quantity tests "test") " in " (quantity test-namespaces "namespace")
        (case selection
+         :all " (all tests)"
          :vars " (var selection)"
          :namespaces " (namespace selection)"
          "")))
@@ -100,8 +101,10 @@
     :tests-failed (cons (str "FAILED " (quantity (count failures) "failure") ", "
                              (counts outcome) " ran")
                         (failures-lines dir failures))
-    :no-tests     [(str "NO TESTS REACHED. Loaded, but not tested: "
-                        (if (seq changed) (names changed) "deleted namespaces"))]
+    :no-tests     (if (= :all (:selection outcome))
+                    ["NO TESTS FOUND on the project REPL classpath."]
+                    [(str "NO TESTS REACHED. Loaded, but not tested: "
+                          (if (seq changed) (names changed) "deleted namespaces"))])
     :unchanged    [(str "NOTHING CHANGED"
                         (cond
                           (nil? previous)               " since the last commit"

@@ -1,12 +1,12 @@
 (ns cljdev.checker.core
-  "One inner loop check: find what changed, reload it, and run the affected tests.
+  "One inner loop check: find what changed, reload it, and run selected tests or all tests.
 
    The state atom holds, between checks:
      :files      the scan of the last check
      :pending    test namespace to failed test names, :failed for namespace failures,
                  or :waiting when blocked or not run
      :last       the last result that had tests
-     :running    {:thread :progress :outcome} of a check that ran out of time
+     :running    {:thread :progress :outcome :all?} of a check that ran out of time
 
    A check that runs out of time continues, and the next check waits for it. It is not
    interrupted: an interrupted test can leave its with-redefs in place, and then many
@@ -28,7 +28,7 @@
      :tests        those of them that can have tests, in the sequence to run them
      :unreached    the changed namespaces that no tests reach
      :pinned       the changed namespaces that this process must not reload"
-  [before files paths waiting]
+  [before files paths waiting all?]
   (let [namespaces (source/namespaces files)
         existing   #(into #{} (filter namespaces) %)
         changed    (set/union (source/defined-in before paths)
@@ -39,9 +39,14 @@
         ;; Deleted namespaces are still roots, but cannot themselves be loaded.
         affected   (existing (keys distance))
         pending    (existing (keys waiting))
-        reloadable (reload/reloadable namespaces (set/union affected pending))
         testing    (existing (keys (impact '#{clojure.test})))
-        tests      (set/union pending (set/intersection affected testing))
+        tests      (if all? testing (set/union pending (set/intersection affected testing)))
+        ;; A selective check may never have loaded an unchanged test namespace.
+        needed     (if all?
+                     (set/difference (existing (keys (graph/distances requires :dependencies tests)))
+                                     (loaded-libs))
+                     pending)
+        reloadable (reload/reloadable namespaces (set/union affected needed))
         reached?   #(seq (graph/nearest requires :callers [%] tests))
         ;; Run the tests that are most likely to fail first.
         priority   (fn [sym]
@@ -52,7 +57,7 @@
      :changed    (existing changed)
      :syms       reloadable
      :tests      (vec (sort-by priority tests))
-     :unreached  (into [] (remove reached?) (sort (existing changed)))
+     :unreached  (when-not all? (into [] (remove reached?) (sort (existing changed))))
      :pinned     (vec (sort (set/difference (existing changed) reloadable)))}))
 
 (defn- compiler-data
@@ -143,24 +148,27 @@
 
 (defn- run-check!
   "Does one check on the current thread. Does not change state."
-  [progress {before :files previous :last :keys [pending]} {:keys [dirs git-changed]}]
+  [progress {before :files previous :last :keys [pending]} {:keys [dirs git-changed all?]}]
   (let [first? (nil? before)
         files  (source/scan before dirs)
-        paths  (if (and first? git-changed)
+        git?   (and first? git-changed (not all?))
+        paths  (if git?
                  (source/git-paths dirs git-changed)
                  (source/changed-paths before files))
-        errors (unreadable files paths)]
+        errors (unreadable files (if all? (keys files) paths))]
     (if (seq errors)
       {:result :unreadable :errors (vec errors)}
       (do
         (when first?
           (reload/init! dirs))
-        (if (and (empty? paths) (empty? pending))
+        (if (and (not all?) (empty? paths) (empty? pending))
           {:result :unchanged :last previous :files files}
-          (let [baseline (if (and first? git-changed) (source/committed-files paths) before)
-                plan (select baseline files paths pending)
+          (let [baseline (if git? (source/committed-files paths) before)
+                plan (select baseline files paths pending all?)
                 _ (swap! progress assoc :phase :select :files files :selected (:tests plan))
-                [indexed narrowed] (selection/narrow baseline files paths pending plan)]
+                [indexed narrowed] (if all?
+                                     [files (assoc plan :selection :all)]
+                                     (selection/narrow baseline files paths pending plan))]
             (assoc (load-and-test! progress first? indexed narrowed) :files indexed)))))))
 
 (defn- next-state
@@ -205,6 +213,7 @@
                    (.start))]
     (swap! state assoc :running {:thread   thread
                                  :progress progress
+                                 :all?     (:all? options)
                                  :outcome  outcome})))
 
 (defn- where
@@ -253,12 +262,13 @@
 
    Options:
      :dirs          the directories of the source and test files
+     :all?          run all tests, regardless of changes or previous failures
      :git-changed   the canonical paths of the files that differ from the last commit,
                     or nil when that is unknown. The first check uses it.
      :timeout-ms    the time limit
      :cancel-ms     how long to wait for an outdated check to end, by default the
                     time limit"
-  [state {:keys [timeout-ms cancel-ms] :as options}]
+  [state {:keys [timeout-ms cancel-ms all?] :as options}]
   (locking state
     (let [start     (System/nanoTime)
           remaining #(- timeout-ms (quot (- (System/nanoTime) start) 1000000))
@@ -266,8 +276,12 @@
           stuck     (when (and running
                                (or (:cancelled? @(:progress running))
                                    (outdated? running options)))
-                      (cancel! state (or cancel-ms timeout-ms)))]
-      (when-not (or stuck (:running @state))
+                      (cancel! state (or cancel-ms timeout-ms)))
+          ;; Finish an earlier selective check, but never return it as a full run.
+          previous  (when (and (not stuck) (:running @state) all? (not (:all? running)))
+                      (await-check! state (remaining)))]
+      (when-not (:running @state)
         (start-check! state options))
-      (-> (or stuck (await-check! state (remaining)))
+      (-> (or stuck (when (= :timed-out (:result previous)) previous)
+              (await-check! state (remaining)))
           (assoc :timeout-ms timeout-ms :dirs (:dirs options))))))

@@ -49,6 +49,10 @@
           (let [{:keys [exit text]} (check)]
             (is (= 0 exit) text)
             (is (str/includes? text "PASSED 2 tests") text)))
+        (testing "test runs every test again in the same REPL without an edit"
+          (let [{:keys [exit text]} (main/run dir ["test" "--timeout" "5"])]
+            (is (= 0 exit) text)
+            (is (str/starts-with? text "PASSED 2 tests in 1 namespace (all tests)") text)))
         (testing "an edit reaches just the affected test, which is retried until fixed"
           (spit source "(ns calc) (defn f [] 2)")
           (dotimes [_ 2]
@@ -56,6 +60,10 @@
               (is (= 1 exit) text)
               (is (str/includes? text "1 test in 1 namespace") text)
               (is (str/includes? text "calc-test/f-test") text)))
+          (let [{:keys [exit text]} (main/run dir ["test"])]
+            (is (= 1 exit) text)
+            (is (str/includes? text "2 tests in 1 namespace (all tests)") text)
+            (is (str/includes? text "calc-test/f-test") text))
           (spit source "(ns calc) (defn f [] 1)")
           (is (str/includes? (:text (check)) "PASSED 1 test"))
           (is (str/includes? (:text (check)) "NOTHING CHANGED")))))))
@@ -94,7 +102,17 @@
       (let [{:keys [exit text]} (main/run dir ["check" "--timeout" "5"])]
         (is (= 2 exit) text)
         (is (str/includes? text "calc_test.bb") text)
-        (is (str/includes? text "bb.edn") text)))))
+        (is (str/includes? text "bb.edn") text))
+      (let [{:keys [exit text]} (main/run dir ["test"])]
+        (is (= 2 exit) text)
+        (is (str/includes? text "NO TESTS FOUND") text))
+      (spit (io/file dir "test/visible_test.bb")
+            "(ns visible-test (:require [clojure.test :refer [deftest is]]))
+             (deftest visible (is true))")
+      (let [{:keys [exit text]} (main/run dir ["test"])]
+        (is (= 0 exit) text)
+        (is (str/includes? text "PASSED 1 test") text)
+        (is (str/includes? text "calc_test.bb") text)))))
 
 (deftest empty-classpath-test
   ;; An empty Babashka classpath must not cause a scan of the entire repository.

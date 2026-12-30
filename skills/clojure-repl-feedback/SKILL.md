@@ -15,6 +15,8 @@ For Babashka projects, put source and test directories in `:paths` in `bb.edn`. 
 
 `NOTHING CHANGED` and `NO TESTS REACHED` don't verify the change. Run or add a focused test. For `TIMED OUT`, rerun the command to wait.
 
+Run `bb cljdev test` to run all project tests on the REPL classpath, even without an edit. This does not replace the fresh-process run.
+
 Run `bb cljdev test-gaps NAMESPACE` to find public functions without a direct test.
 
 If `cljdev` is unavailable or you need to run a specific test, see [Focused checks and fallback](references/focused-checks-and-fallback.md).

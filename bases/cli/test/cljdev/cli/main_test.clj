@@ -10,12 +10,15 @@
   (is (= {:command :check :timeout-ms 20000} (main/parse-args ["check"])))
   (is (= {:command :check :timeout-ms 5000}
          (main/parse-args ["check" "--timeout" "5"])))
+  (is (= {:command :test :timeout-ms 20000} (main/parse-args ["test"])))
+  (is (= {:command :test :timeout-ms 5000} (main/parse-args ["test" "--timeout" "5"])))
   (is (= {:command :help} (main/parse-args []) (main/parse-args ["check" "--help"])))
   (is (= {:command :test-gaps :namespace 'app.core}
          (main/parse-args ["test-gaps" "app.core"])))
   (testing "refuses what it does not know"
     (is (every? (comp :error main/parse-args)
-                [["build"] ["test-gaps"] ["test-gaps" "--timeout"] ["test-gaps" "a" "b"]
+                [["build"] ["test" "--timeout" "0"] ["test" "extra"]
+                 ["test-gaps"] ["test-gaps" "--timeout"] ["test-gaps" "a" "b"]
                  ["check" "--timeout"] ["check" "--timeout" "x"]
                  ["check" "--timeout" "0"] ["check" "a.clj"]]))))
 
@@ -45,6 +48,7 @@
                          "(var selection)"))
       (is (str/includes? (render/render "/p" (assoc result :selection :namespaces))
                          "(namespace selection)"))
+      (is (str/includes? (render/render "/p" (assoc result :selection :all)) "(all tests)"))
       (is (= 0 (render/exit-code result)))))
   (testing "a failure has a path relative to the directory"
     (let [result {:result :tests-failed :tests 1 :test-namespaces 1

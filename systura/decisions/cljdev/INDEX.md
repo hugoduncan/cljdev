@@ -36,6 +36,7 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D20 Use Babashka for bb-only Projects](decisions/CLJDEV-D20-use-babashka-for-bb-only-projects.md)
 - [CLJDEV-D21 Run All Brick Tests Once](decisions/CLJDEV-D21-run-all-brick-tests-once.md)
 - [CLJDEV-D22 Run Babashka Integration Tests in Parallel](decisions/CLJDEV-D22-run-babashka-integration-tests-in-parallel.md)
+- [CLJDEV-D23 Run All Tests in the Project REPL](decisions/CLJDEV-D23-run-all-tests-in-the-project-repl.md)
 
 ## Retired choices
 
