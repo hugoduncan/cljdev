@@ -45,21 +45,26 @@
       path-up)))
 
 (defn root
-  "Returns the directory in which to start a REPL: the outermost one with a deps.edn."
+  "Returns the directory in which to start a REPL: prefer the outermost deps.edn, then bb.edn."
   [dir]
-  (last (filterv #(.exists (io/file % "deps.edn")) (directories dir))))
+  (let [from-root (reverse (directories dir))]
+    (some (fn [config] (some #(when (.isFile (io/file % config)) %) from-root))
+          ["deps.edn" "bb.edn"])))
 
 (defn- describe
   "Returns what the REPL process says about itself."
   [connection]
-  (some-> (nrepl/request connection 5000
-                         {"op"   "eval"
-                          "code" (pr-str '{:dir     (System/getProperty "user.dir")
-                                           :started (.getStartTime
-                                                     (java.lang.management.ManagementFactory/getRuntimeMXBean))
-                                           :ours?   (some? (System/getProperty "cljdev.repl"))})})
-          :value
-          edn/read-string))
+  ;; Each runtime must compile only the start-time API it provides.
+  (let [form '(let [bb? (some? (System/getProperty "babashka.version"))]
+                {:dir     (System/getProperty "user.dir")
+                 :bb?     bb?
+                 :started (eval (if bb?
+                                  '(some-> (java.lang.ProcessHandle/current)
+                                           .info .startInstant (.orElse nil) .toEpochMilli)
+                                  '(.getStartTime (java.lang.management.ManagementFactory/getRuntimeMXBean))))
+                 :ours?   (some? (System/getProperty "cljdev.repl"))})]
+    (some-> (nrepl/request connection 5000 {"op" "eval" "code" (pr-str form)})
+            :value edn/read-string)))
 
 (defn- connect-in
   "Connects to the REPL whose port file is in dir.
@@ -89,7 +94,7 @@
                                            (slurp (io/file project-dir "deps.edn"))))]
     (filterv #(contains? defined %) [:dev :test])))
 
-(defn- repl-command
+(defn- clojure-command
   [project-dir]
   ;; The main options of the last alias win, so a :test alias with its own cannot
   ;; replace those that start nREPL.
@@ -99,6 +104,17 @@
                        :jvm-opts   ["-Dcljdev.repl=true"]
                        :main-opts  ["-m" "nrepl.cmdline"]}}})
    (str "-M" (str/join (concat (aliases project-dir) [:cljdev/nrepl])))])
+
+(defn- bb-project?
+  [dir]
+  (and (.isFile (io/file dir "bb.edn"))
+       (not (.isFile (io/file dir "deps.edn")))))
+
+(defn- repl-command
+  [project-dir]
+  (if (bb-project? project-dir)
+    ["bb" "-Dcljdev.repl=true" "nrepl-server" "127.0.0.1:0"]
+    (clojure-command project-dir)))
 
 (defn- start-detached
   "Starts command in dir, so that it continues to run after this process ends."
@@ -135,17 +151,19 @@
       ;; The process ends before it can answer.
       nil)))
 
-(defn- test-file?
-  [path]
-  (some? (re-find #"_test\.cljc?$" path)))
+(defn- classpath-prefix
+  [dir path]
+  (let [file (io/file path)]
+    (str (.getCanonicalPath (if (.isAbsolute file) file (io/file dir path))) File/separator)))
 
 (defn tests-outside
   "Returns the canonical paths of the test files of the project that are not in dirs."
-  [project-dir dirs]
-  (let [prefixes (mapv #(str (.getCanonicalPath (io/file project-dir %)) File/separator) dirs)
+  [project-dir dirs bb?]
+  (let [pattern  (if bb? #"_test\.(?:cljc?|bb)$" #"_test\.cljc?$")
+        prefixes (mapv #(classpath-prefix project-dir %) dirs)
         files    (git project-dir "ls-files" "--cached" "--others" "--exclude-standard" "-z")]
     (into []
-          (comp (filter test-file?)
+          (comp (filter #(re-find pattern %))
                 (map #(.getCanonicalPath (io/file project-dir %)))
                 (remove (fn [path] (some #(str/starts-with? path %) prefixes))))
           (str/split (or files "") #"\u0000"))))
@@ -154,8 +172,9 @@
   "Returns existing tracked and non-ignored untracked Clojure files under the project root."
   [dir]
   (let [base (or (root dir) (git-root dir))
-        files (when base (git base "ls-files" "--cached" "--others" "--exclude-standard" "-z"
-                              "--" "*.clj" "*.cljc"))]
+        files (when base
+                (apply git base "ls-files" "--cached" "--others" "--exclude-standard" "-z" "--"
+                       (cond-> ["*.clj" "*.cljc"] (bb-project? base) (conj "*.bb"))))]
     (when-not files
       (throw (ex-info "Cannot list Clojure files in this Git project." {:dir dir})))
     (into #{} (comp (remove str/blank?)

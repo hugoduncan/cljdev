@@ -4,8 +4,7 @@ Status: the first version is built. It implements the inner loop of
 [Development loops](development-loops.md), which defines the results of a check.
 
 It was tried on 2026-12-27 with a small project on Clojure 1.11.4, with this repository,
-and with a copy of psi, which has about 215,000 lines of Clojure. It needs Clojure 1.11
-or later.
+and with a copy of psi, which has about 215,000 lines of Clojure. JVM projects need Clojure 1.11 or later.
 
 ## Use
 
@@ -50,8 +49,9 @@ clj-reload as source over nREPL, once for each REPL process. The project's
 The command puts the namespaces that it sends below `cljdev.injected`. A project can thus
 use clj-reload itself, and cljdev can check its own source.
 
-If there is no REPL, the command starts one with those of the `:dev` and `:test` aliases
-that the project defines. The REPL continues to run after the command ends.
+With no REPL, prefer `deps.edn` and the available `:dev` and `:test` aliases.
+Otherwise start `bb nrepl-server` at `bb.edn`. The injected reader enables `:bb`
+and the reloader includes `.bb` files. Both REPLs persist across checks.
 
 ## Steps of a check
 
@@ -90,7 +90,8 @@ namespaces in full.
 
 If `clj-kondo` is missing from the REPL's PATH, a var has no path to a test, or a
 change cannot be traced (including deletions, renames and namespace edits), run the
-whole namespace selection. Neither strategy proves coverage.
+whole namespace selection. Babashka also falls back for reader conditionals:
+`clj-kondo` can omit `:bb` branches. Neither strategy proves coverage.
 
 ## Why clj-reload
 
@@ -105,7 +106,7 @@ version, so the use of its internal `parse` namespace is safe until we upgrade i
 - **Compiled code** that the process still holds, such as the handler of a running
   server, stays old. Use the clj-reload hooks to restart it.
 - **Java and dependency changes** need a new REPL. The check reports a change to
-  `deps.edn` that is newer than the process.
+  `deps.edn` or `bb.edn` that is newer than the process.
 - **Tests outside the classpath** cannot run. The check reports test files that it finds
   outside the classpath, because "no tests reached" would hide the cause.
 - **One process:** all the tests share it, so a test that changes shared state can make

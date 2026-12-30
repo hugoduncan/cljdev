@@ -4,6 +4,7 @@
    clj-reload finds changes by modification time. That misses some changes, so this
    namespace says what must be reloaded and confirms that it was."
   (:require [clj-reload.core :as clj-reload]
+            [cljdev.checker.source :as source]
             [clojure.string :as str])
   (:import (java.util.regex Pattern)))
 
@@ -14,13 +15,17 @@
 (defn classpath-dirs
   "Returns the directories on the classpath of this process."
   []
-  (clj-reload/classpath-dirs))
+  ;; With no :paths, bb can report [""], which file-seq would treat as the repository.
+  (let [dirs (filterv (complement str/blank?) (clj-reload/classpath-dirs))]
+    (when (and (System/getProperty "babashka.version") (empty? dirs))
+      (throw (ex-info "Add source and test directories to :paths in bb.edn and restart the REPL." {})))
+    dirs))
 
 (defn init!
   "Makes clj-reload record the current state of the files in dirs."
   [dirs]
   ;; REPL sessions hold the user namespace, so it must not be replaced.
-  (clj-reload/init {:dirs dirs :no-reload '#{user} :output :verbose}))
+  (clj-reload/init {:dirs dirs :files source/file-pattern :no-reload '#{user} :output :verbose}))
 
 (defn reloadable
   "Returns the syms that the project permits us to reload."

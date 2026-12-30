@@ -72,6 +72,10 @@
                 (rename "(System/setProperty \"clj-reload.auto-init\" \"false\")"))
       (doseq [[path source] files]
         (load-source connection path source))
+      ;; clj-reload defaults to :clj alone. Change only the injected reader.
+      (when (:bb? connection)
+        (evaluate connection 5000
+                  (rename "(alter-var-root #'clj-reload.util/reader-opts update :features conj :bb)")))
       (evaluate connection 5000
                 (str "(do (intern (create-ns 'cljdev.injected) 'version "
                      (pr-str version) ") nil)")))))

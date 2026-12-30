@@ -1,5 +1,10 @@
 # Working state
 
+[CLJDEV-D20](../systura/decisions/cljdev/decisions/CLJDEV-D20-use-babashka-for-bb-only-projects.md)
+adds native checks for `bb.edn` projects without `deps.edn`. The same injected
+checker must load on JVM Clojure and Babashka. `cljdev.cli.babashka-test`
+exercises real Babashka nREPLs, including Git changes and `:bb` conditionals.
+
 The checker uses `cljdev.graph.interface` for both namespace and var traversal.
 See [query examples](../ramora/dependency-graph.md) and [CLJDEV-D15](../systura/decisions/cljdev/decisions/CLJDEV-D15-separate-the-dependency-graph-from-test-selection.md).
 When adding graph namespaces, include their source in `cljdev.cli.checker` in

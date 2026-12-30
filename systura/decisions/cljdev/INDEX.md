@@ -33,6 +33,7 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D17 Reuse the Project REPL for Fast Test Runs](decisions/CLJDEV-D17-reuse-the-project-repl-for-fast-test-runs.md)
 - [CLJDEV-D18 Enforce the Outer Loop with Pre-commit Checks](decisions/CLJDEV-D18-enforce-the-outer-loop-with-pre-commit-checks.md)
 - [CLJDEV-D19 Count Direct Calls Through a Test Helper](decisions/CLJDEV-D19-count-direct-calls-through-a-test-helper.md)
+- [CLJDEV-D20 Use Babashka for bb-only Projects](decisions/CLJDEV-D20-use-babashka-for-bb-only-projects.md)
 
 ## Retired choices
 

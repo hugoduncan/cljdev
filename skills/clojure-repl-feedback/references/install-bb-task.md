@@ -11,6 +11,8 @@ In the target project's `bb.edn`, add `cljdev` under the existing `:tasks` key. 
    :task cljdev.cli.main/-main}}}
 ```
 
+For a Babashka-only project, set top-level `:paths` in `bb.edn` (for example `:paths ["src" "test"]`). Do not create `deps.edn`. The REPL starts independently of the test task, so paths and dependencies scoped to that task are not available.
+
 Use the cljdev repository URL and a commit available from it. In a published checkout of cljdev, `git remote get-url origin` and `git rev-parse HEAD` give these values.
 
 To use a local checkout instead, replace the entire `{:git/url ... :git/sha ... :deps/root ...}` map with `{:local/root "../cljdev/projects/cljdev"}`. Adjust the path relative to the target project's `bb.edn`.

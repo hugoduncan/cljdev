@@ -52,18 +52,21 @@ check exit codes:
   {:text message :exit 3})
 
 (defn- stale-classpath
-  "Returns a warning when deps.edn is newer than the REPL."
-  [{:keys [dir started]}]
-  (when (< started (.lastModified (io/file dir "deps.edn")))
-    "deps.edn changed after the REPL started. Restart the REPL to use the change."))
+  "Returns a warning when the project config is newer than the REPL."
+  [{:keys [dir started bb?]}]
+  (let [config (if bb? "bb.edn" "deps.edn")]
+    (when (and started (< started (.lastModified (io/file dir config))))
+      (str config " changed after the REPL started. Restart the REPL to use the change."))))
 
 (defn- outside-classpath
   "Returns a warning when no tests ran and the REPL cannot see some of the tests."
-  [{:keys [dir]} {:keys [result dirs]}]
+  [{:keys [dir bb?]} {:keys [result dirs]}]
   (when (= :no-tests result)
-    (when-let [paths (seq (project/tests-outside dir dirs))]
+    (when-let [paths (seq (project/tests-outside dir dirs bb?))]
       (str "The REPL cannot see " (count paths) " test files, such as " (first paths)
-           ". Start it with the aliases that add the test directories."))))
+           (if bb?
+             ". Add the test directories to :paths in bb.edn and restart the REPL."
+             ". Start it with the aliases that add the test directories.")))))
 
 (defn- check-with
   "Checks with the REPL of connection. Returns the result with all its warnings."
@@ -119,7 +122,7 @@ check exit codes:
       (start-and-check dir root deadline-ms "Started a REPL.\n")
 
       :else
-      (cannot-run "There is no REPL, and no deps.edn to start one with."))))
+      (cannot-run "There is no REPL, and no deps.edn or bb.edn to start one with."))))
 
 (defn run
   "Runs a command from dir, returning the text and exit code."

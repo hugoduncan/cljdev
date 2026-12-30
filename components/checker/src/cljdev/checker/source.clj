@@ -13,10 +13,14 @@
   (:import (clojure.lang LineNumberingPushbackReader)
            (java.io File StringReader)))
 
+(def file-pattern
+  "Source files accepted by this runtime, for both change detection and reload."
+  (if (System/getProperty "babashka.version") #".*\.(?:cljc?|bb)" #".*\.cljc?"))
+
 (defn- clojure-file?
   [^File file]
   (and (.isFile file)
-       (some? (re-find #"\.cljc?$" (.getName file)))))
+       (some? (re-matches file-pattern (.getName file)))))
 
 (defn- clojure-paths
   [dirs]
@@ -51,7 +55,7 @@
   [dirs paths]
   (let [prefixes (mapv #(str (.getCanonicalPath (io/file %)) File/separator) dirs)]
     (into #{} (filter (fn [path]
-                        (and (re-find #"\.cljc?$" path)
+                        (and (re-matches file-pattern path)
                              (some #(str/starts-with? path %) prefixes)))) paths)))
 
 (defn committed-files

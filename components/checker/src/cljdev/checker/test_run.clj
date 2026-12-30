@@ -10,7 +10,7 @@
   (:require [cljdev.checker.text :as text]
             [clojure.string :as str]
             [clojure.test :as test])
-  (:import (java.io StringWriter)))
+  (:import (java.io ByteArrayOutputStream OutputStreamWriter StringWriter)))
 
 (defn has-tests?
   "Returns true when the loaded namespace sym has tests."
@@ -52,13 +52,13 @@
 (defn- library-failure
   "Lets the report method of a test library handle event.
    Returns a failure when the method counted one."
-  [sym event]
+  [report sym event]
   (let [out    (StringWriter.)
         failed #(+ (:fail @test/*report-counters* 0)
                    (:error @test/*report-counters* 0))
         before (failed)]
     (binding [test/*test-out* out]
-      ((.getRawRoot #'test/report) event))
+      (report event))
     (when (< before (failed))
       (assoc (failure sym event) :error (text/limit 2000 (str/trim (str out)))))))
 
@@ -74,31 +74,35 @@
 
 (defn- reporter
   "Returns a replacement for clojure.test/report that records into progress."
-  [progress sym project-namespace? ^StringWriter out]
-  (let [add! #(swap! progress update :failures conj %)]
+  [progress sym project-namespace? ^OutputStreamWriter out ^ByteArrayOutputStream buffer]
+  (let [report test/report
+        add! #(swap! progress update :failures conj %)]
     (fn [event]
       (case (:type event)
-        :begin-test-var (do (.setLength (.getBuffer out) 0)
+        :begin-test-var (do (.flush out)
+                            (.reset buffer)
                             (swap! progress
                                    #(-> %
                                         (assoc :current (symbol (:var event)))
                                         (update :tests inc))))
-        :end-test-var   (swap! progress update :failures
-                               add-output (symbol (:var event)) (str out))
+        :end-test-var   (do (.flush out)
+                            (swap! progress update :failures
+                                   add-output (symbol (:var event)) (.toString buffer "UTF-8")))
         :fail           (add! (assoc (failure sym event)
                                      :expected (text/printed (:expected event))
                                      :actual (text/printed (:actual event))))
         :error          (add! (error-failure sym project-namespace? event))
         (:pass :begin-test-ns :end-test-ns :summary) nil
-        (some-> (library-failure sym event) add!)))))
+        (some-> (library-failure report sym event) add!)))))
 
 (defn run-namespace!
   "Runs tests in sym and records the results in progress.
    When only is a set of test names, run those vars unless the namespace has
    its own test hook."
   [progress project-namespace? sym only]
-  (let [out    (StringWriter.)
-        report (reporter progress sym project-namespace? out)]
+  (let [buffer (ByteArrayOutputStream.)
+        out    (OutputStreamWriter. buffer "UTF-8")
+        report (reporter progress sym project-namespace? out buffer)]
     (swap! progress assoc :current sym)
     (binding [*out*                   out
               *err*                   out

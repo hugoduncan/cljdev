@@ -12,8 +12,15 @@ Run the full test suite in a fresh process before committing.
 
 ## Installation
 
-Use a Git project with `deps.edn`, Clojure 1.11 or later, the Clojure CLI and
-[Babashka](https://babashka.org/) (`bb`). With `clj-kondo` on the REPL's `PATH`,
+Use a Git project and [Babashka](https://babashka.org/) (`bb`). Choose the setup
+for your project:
+
+- **Babashka:** Put your source and test directories in `bb.edn`, for example
+  `{:paths ["src" "test"]}`. No `deps.edn` is needed. Tested with bb 1.13.232.
+- **JVM Clojure:** Use `deps.edn`, Clojure 1.11 or later and the Clojure CLI.
+  When both files exist, cljdev starts JVM Clojure.
+
+With `clj-kondo` on the REPL's `PATH`,
 cljdev follows references from each changed var to the nearest tests. Otherwise
 it runs the tests in affected namespaces.
 
@@ -63,9 +70,12 @@ Save a change to a function or test, then run:
 bb cljdev check
 ```
 
-cljdev connects to the project's nREPL via `.nrepl-port` or starts one using
-whichever of `:dev` and `:test` your project defines. Make sure the REPL's
-classpath includes your tests. The first check looks for changes against Git
+cljdev reuses the project's nREPL via `.nrepl-port`. Otherwise it starts
+`bb nrepl-server` for Babashka or uses the project's `:dev` and `:test` aliases
+for JVM Clojure. Babashka checks `.bb`, `.clj` and `.cljc` namespaces with
+`clojure.test`. It doesn't run tasks or standalone scripts as tests.
+
+The first check looks for changes against Git
 `HEAD`. Later checks compare files with the previous scan and retry failed tests.
 
 - **`FAILED`**: fix the reported failure, save and run the command again.
@@ -89,7 +99,8 @@ namespace. Passing a function as a value or calling a replacement under
 `with-redefs` doesn't count. Replacing an unrelated dependency is fine.
 
 This command requires `clj-kondo` on `PATH`. It scans tracked and non-ignored
-untracked `.clj` and `.cljc` files in the Git project, not the REPL classpath.
+untracked `.clj` and `.cljc` files in the Git project, plus `.bb` files in
+Babashka-only projects. `clj-kondo` can miss calls in `:bb` reader conditionals.
 It neither loads the project nor runs tests. Dynamic calls and computed
 redefinitions can escape analysis. Use the report to investigate gaps, not as
 runtime coverage. It exits 0 even with gaps, or 3 if it cannot produce a report.

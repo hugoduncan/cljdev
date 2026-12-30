@@ -59,7 +59,10 @@
   [throwable]
   (some (fn [cause]
           (let [data (ex-data cause)]
-            (when (:clojure.error/line data) data)))
+            (cond
+              (:clojure.error/line data) data
+              (= :sci/error (:type data)) {:clojure.error/source (:file data)
+                                           :clojure.error/line (:line data)})))
         (take-while some? (iterate ex-cause throwable))))
 
 (defn- load-failure
@@ -69,10 +72,10 @@
      :namespace failed
      :path      (source/path-of-source files source)
      :line      line
-     :message   (->> (Throwable->map exception)
-                     main/ex-triage
-                     main/ex-str
-                     (text/limit 1500))
+     :message   (text/limit 1500
+                            (if-let [format-error (resolve 'clojure.main/ex-str)]
+                              (format-error (main/ex-triage (Throwable->map exception)))
+                              (ex-message exception)))
      :blocked   (vec (sort tests))}))
 
 (defn- failed-tests

@@ -86,7 +86,11 @@
       (try
         (let [roots (mapv #(changed-vars before files %) paths)
               candidates (into #{} (mapcat #(get-in namespaces [% :paths])) syms)]
-          (if-let [indexed (and (every? seq roots) (graph/index-files files candidates))]
+          ;; clj-kondo can omit :bb branches even when it reports a path to other tests.
+          (if-let [indexed (and (every? seq roots)
+                                (not (and (System/getProperty "babashka.version")
+                                          (some #(str/includes? (get-in files [% :content]) "#?") candidates)))
+                                (graph/index-files files candidates))]
             [indexed (or (select-vars (select-keys indexed candidates) (into [] cat roots)
                                       plan pending) broad)]
             fallback))

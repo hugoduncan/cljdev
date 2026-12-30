@@ -1,0 +1,98 @@
+(ns cljdev.cli.babashka-test
+  (:require [cljdev.cli.main :as main]
+            [cljdev.cli.project :as project]
+            [clojure.java.io :as io]
+            [clojure.java.shell :as shell]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]])
+  (:import (java.nio.file Files)
+           (java.nio.file.attribute FileAttribute)))
+
+(defn- with-project
+  [f]
+  (let [dir (.toFile (Files/createTempDirectory "cljdev-bb" (into-array FileAttribute [])))]
+    (try
+      (is (zero? (:exit (shell/sh "git" "init" "--quiet" :dir dir))))
+      (spit (io/file dir "bb.edn") "{:paths [\"src\" \"test\"]}")
+      (.mkdir (io/file dir "src"))
+      (.mkdir (io/file dir "test"))
+      (f dir)
+      (finally
+        (some-> (project/connect dir) project/stop)
+        (run! io/delete-file (reverse (file-seq dir)))))))
+
+(deftest babashka-check-test
+  ;; Exercise the real nREPL boundary, including source injection and warm reload.
+  (with-project
+    (fn [dir]
+      (let [source (io/file dir "src/calc.bb")
+            check #(main/run (str dir) ["check" "--timeout" "5"])]
+        (spit source "(ns calc) (defn f [] 1)")
+        (spit (io/file dir "test/calc_test.bb")
+              "(ns calc-test (:require [clojure.test :refer [deftest is]] [calc :as c]))
+               (deftest f-test (is (= 1 (c/f))))
+               (deftest runtime (is (System/getProperty \"babashka.version\")))")
+        (testing "test-gaps sees both .bb files without starting a REPL"
+          (let [{:keys [exit text]} (main/run dir ["test-gaps" "calc"])]
+            (is (= 0 exit) text)
+            (is (str/includes? text "1 directly tested") text)))
+        (testing "a bb.edn alone starts a Babashka REPL"
+          (let [{:keys [exit text]} (check)]
+            (is (= 0 exit) text)
+            (is (str/includes? text "PASSED 2 tests") text)))
+        (testing "an edit reaches just the affected test, which is retried until fixed"
+          (spit source "(ns calc) (defn f [] 2)")
+          (dotimes [_ 2]
+            (let [{:keys [exit text]} (check)]
+              (is (= 1 exit) text)
+              (is (str/includes? text "1 test in 1 namespace") text)
+              (is (str/includes? text "calc-test/f-test") text)))
+          (spit source "(ns calc) (defn f [] 1)")
+          (is (str/includes? (:text (check)) "PASSED 1 test"))
+          (is (str/includes? (:text (check)) "NOTHING CHANGED")))))))
+
+(deftest babashka-conditional-test
+  ;; A require in a :bb branch must reach a test even on a cold Git diff.
+  (with-project
+    (fn [dir]
+      (let [source (io/file dir "src/calc.bb")
+            check #(main/run dir ["check" "--timeout" "5"])]
+        (spit source "(ns calc) (defn f [] 1)")
+        (spit (io/file dir "test/calc_test.cljc")
+              "(ns calc-test (:require [clojure.test :refer [deftest is]] #?(:bb [calc :as c])))
+               (deftest f-test (is (= 1 (c/f))))")
+        (spit (io/file dir "test/other_test.clj")
+              "(ns other-test (:require [clojure.test :refer [deftest is]] [calc :as c]))
+               (deftest positive (is (pos? (c/f))))")
+        (is (zero? (:exit (shell/sh "git" "add" "." :dir dir))))
+        (is (zero? (:exit (shell/sh "git" "-c" "user.name=test" "-c" "user.email=t@example.org"
+                                    "commit" "--no-gpg-sign" "-qm" "baseline" :dir dir))))
+        (spit source "(ns calc) (defn f [] 2)")
+        (let [{:keys [exit text]} (check)]
+          (is (= 1 exit) text)
+          (is (str/includes? text "calc-test/f-test") text))
+        (spit source "(ns calc)\n(defn f [] (missing))")
+        (is (str/includes? (:text (check)) "src/calc.bb:2"))
+        (spit source "(ns calc) (defn f [] 1)")
+        (is (str/includes? (:text (check)) "PASSED 2 tests"))))))
+
+(deftest babashka-classpath-test
+  ;; Report missing bb test paths rather than treating them as a successful check.
+  (with-project
+    (fn [dir]
+      (spit (io/file dir "src/calc.bb") "(ns calc) (defn f [] 1)")
+      (spit (io/file dir "calc_test.bb") "(ns calc-test)")
+      (let [{:keys [exit text]} (main/run dir ["check" "--timeout" "5"])]
+        (is (= 2 exit) text)
+        (is (str/includes? text "calc_test.bb") text)
+        (is (str/includes? text "bb.edn") text)))))
+
+(deftest empty-classpath-test
+  ;; An empty Babashka classpath must not cause a scan of the entire repository.
+  (with-project
+    (fn [dir]
+      (spit (io/file dir "bb.edn") "{}")
+      (spit (io/file dir "other.bb") "(ns other) (throw (Exception. \"unrelated script\"))")
+      (let [{:keys [exit text]} (main/run dir ["check" "--timeout" "5"])]
+        (is (= 3 exit) text)
+        (is (str/includes? text ":paths in bb.edn") text)))))

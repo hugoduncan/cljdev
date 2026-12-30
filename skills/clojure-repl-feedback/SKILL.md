@@ -1,6 +1,6 @@
 ---
 name: clojure-repl-feedback
-description: Use cljdev check when implementing, debugging, or refactoring Clojure code and tests.
+description: Use cljdev check when implementing, debugging, or refactoring Clojure or Babashka code and tests.
 ---
 
 # Clojure REPL Feedback
@@ -10,6 +10,8 @@ description: Use cljdev check when implementing, debugging, or refactoring Cloju
 1. Save one change. For a bug, start with a failing test when practical.
 2. From the project root, run `bb cljdev check` (project task) or `cljdev check` (installed command). It reloads changes and runs relevant tests in the project REPL.
 3. Read the verdict and warnings. Fix failures and repeat. Confirm the tests exercised the intended behaviour.
+
+For Babashka projects, put source and test directories in `:paths` in `bb.edn`. The same command checks `.bb`, `.clj` and `.cljc` namespaces. If both `deps.edn` and `bb.edn` exist, startup defaults to JVM Clojure.
 
 `NOTHING CHANGED` and `NO TESTS REACHED` don't verify the change. Run or add a focused test. For `TIMED OUT`, rerun the command to wait.
 
