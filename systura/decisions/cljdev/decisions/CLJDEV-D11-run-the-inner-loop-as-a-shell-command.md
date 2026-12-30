@@ -25,6 +25,8 @@ Source: the agent proposed the command, its name, its installation and the start
 
 Expected: any LLM tool that has a shell can use the check. A user needs babashka. A REPL that the command starts continues to run after the command ends.
 
+In this workspace, use `bb cljdev check`. The user chose the same project-local task the skill recommends for other projects. It runs the checkout's `projects/cljdev` rather than an installed version.
+
 ## Relationships
 
 - Addresses: [CLJDEV-R2@3 — Let an LLM Develop Clojure Rapidly](../requirements/CLJDEV-R2-let-an-llm-develop-clojure-rapidly.md)

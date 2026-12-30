@@ -6,6 +6,11 @@
     ["bases" "benchmarks" "components" "development" "projects"
      "bb.edn" "deps.edn" "workspace.edn"])
 
+  cljdev
+  {:doc        "Run cljdev from this checkout: bb cljdev check"
+   :extra-deps {cljdev/cljdev {:local/root "projects/cljdev"}}
+   :task       cljdev.cli.main/-main}
+
   code-format
   {:doc      "Check or fix Clojure and EDN formatting with cljfmt: code-format [check|fix] [path ...]"
    :requires ([hugoduncan.bb-task-lib.cljfmt :as cljfmt])

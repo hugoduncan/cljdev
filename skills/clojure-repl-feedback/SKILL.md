@@ -13,8 +13,6 @@ description: Use cljdev check and a persistent REPL for short edit/test cycles w
 
 `NOTHING CHANGED` and `NO TESTS REACHED` don't verify the change. Run or add a focused test. For `TIMED OUT`, rerun the command to wait.
 
-In the cljdev checkout itself, use `bb --config projects/cljdev/bb.edn -m cljdev.cli.main check`.
-
 If `cljdev` is unavailable or you need to run a specific test, see [Focused checks and fallback](references/focused-checks-and-fallback.md).
 
 Only for setup: [Install cljdev as a project-local bb task](references/install-bb-task.md).
