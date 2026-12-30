@@ -11,7 +11,9 @@ description: Use cljdev check when implementing, debugging, or refactoring Cloju
 2. From the project root, run `bb cljdev check` (project task) or `cljdev check` (installed command). It reloads changes and runs relevant tests in the project REPL.
 3. Read the verdict and warnings. Fix failures and repeat. Confirm the tests exercised the intended behaviour.
 
-For Babashka projects, put source and test directories in `:paths` in `bb.edn`. The same command checks `.bb`, `.clj` and `.cljc` namespaces. If both `deps.edn` and `bb.edn` exist, startup defaults to JVM Clojure.
+For Babashka projects, put source and test directories in `:paths` in `bb.edn`. The same command checks `.bb`, `.clj` and `.cljc` namespaces. If both `deps.edn` and `bb.edn` exist, startup defaults to JVM Clojure. For a Babashka library, keep `deps.edn` and set `:runtime :bb` in the project’s `cljdev.edn`.
+
+`check` and `test` share a private REPL. Use `bb cljdev status` to see its PID and log path. Use `bb cljdev restart` to discard state or `bb cljdev stop` to release it. Leave the developer’s REPL alone.
 
 `NOTHING CHANGED` and `NO TESTS REACHED` don't verify the change. Run or add a focused test. For `TIMED OUT`, rerun the command to wait.
 

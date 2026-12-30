@@ -5,8 +5,9 @@ gives cljdev its own nREPL. `bb cljdev start|status|stop|restart` manages it.
 The lifecycle lock, PID, identity token and log are under `~/.cache/cljdev`,
 not in the worktree. Never use `.nrepl-port` for this process.
 
-The same injected
-checker must load on JVM Clojure and Babashka. `cljdev.cli.babashka-test`
+[CLJDEV-D26](../systura/decisions/cljdev/decisions/CLJDEV-D26-select-the-runtime-in-cljdev-edn.md)
+lets a library with both manifests select `:runtime :bb` in `cljdev.edn`.
+The same injected checker must load on JVM Clojure and Babashka. `cljdev.cli.babashka-test`
 exercises real Babashka nREPLs, including Git changes and `:bb` conditionals.
 Its tests run in parallel. Give each test its own project and REPL
 ([CLJDEV-D22](../systura/decisions/cljdev/decisions/CLJDEV-D22-run-babashka-integration-tests-in-parallel.md)).

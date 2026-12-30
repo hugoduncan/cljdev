@@ -15,6 +15,7 @@ CLJDEV-D22	cljdev	Run Babashka Integration Tests in Parallel	systura/decisions/c
 CLJDEV-D23	cljdev	Run All Tests in the Project REPL	systura/decisions/cljdev/decisions/CLJDEV-D23-run-all-tests-in-the-project-repl.md
 CLJDEV-D24	cljdev	Isolate clj-kondo Analysis Writes	systura/decisions/cljdev/decisions/CLJDEV-D24-isolate-clj-kondo-analysis-writes.md
 CLJDEV-D25	cljdev	Manage a Private REPL per Project	systura/decisions/cljdev/decisions/CLJDEV-D25-manage-a-private-repl-per-project.md
+CLJDEV-D26	cljdev	Select the Runtime in cljdev.edn	systura/decisions/cljdev/decisions/CLJDEV-D26-select-the-runtime-in-cljdev-edn.md
 CLJDEV-D4	cljdev	Adopt Project Tooling Setup	systura/decisions/cljdev/decisions/CLJDEV-D4-adopt-project-tooling-setup.md
 CLJDEV-D5	cljdev	Use a Polylith Layout	systura/decisions/cljdev/decisions/CLJDEV-D5-use-a-polylith-layout.md
 CLJDEV-D6	cljdev	Start the Project REPL with Development Paths	systura/decisions/cljdev/decisions/CLJDEV-D6-start-the-project-repl-with-development-paths.md

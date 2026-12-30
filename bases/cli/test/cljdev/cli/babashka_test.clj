@@ -149,3 +149,27 @@
         (is (str/includes? (run "stop") "STOPPED"))
         (is (str/includes? (run "status") "STOPPED"))
         (is (= "12345\n" (slurp port)))))))
+
+(deftest library-runtime-test
+  ;; A library keeps its deps.edn but runs its .bb tests under Babashka.
+  (with-project
+    (fn [dir]
+      (let [config (io/file dir "cljdev.edn")
+            run #(command dir %)]
+        (spit (io/file dir "deps.edn") "{:paths [\"src\" \"test\"]}")
+        (spit (io/file dir "src/lib.bb") "(ns lib) (defn f [] 1)")
+        (spit (io/file dir "test/lib_test.bb")
+              "(ns lib-test (:require [clojure.test :refer [deftest is]] [lib :as lib]))
+               (deftest example (is (= 1 (lib/f))) (is (System/getProperty \"babashka.version\")))")
+        (is (= 3 (:exit (main/run dir ["test-gaps" "lib"]))))
+        (spit config "{:runtime :bb}")
+        (let [{:keys [exit text]} (main/run dir ["test-gaps" "lib"])]
+          (is (zero? exit) text)
+          (is (str/includes? text "1 directly tested") text))
+        (is (= "STOPPED" (run "status")))
+        (is (str/includes? (run "test") "PASSED 1 test"))
+        (is (str/includes? (run "status") "RUNNING bb"))
+        (spit config "{:runtime :unknown}")
+        (is (= 3 (:exit (main/run dir ["check"]))))
+        (is (str/includes? (run "status") "RUNNING bb"))
+        (is (= "STOPPED" (run "stop")))))))

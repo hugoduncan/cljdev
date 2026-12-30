@@ -51,7 +51,7 @@ clj-reload as source over nREPL, once for each REPL process. The project's
 The command puts the namespaces that it sends below `cljdev.injected`. A project can thus
 use clj-reload itself, and cljdev can check its own source.
 
-With no REPL, prefer `deps.edn` and the available `:dev` and `:test` aliases.
+By default, prefer `deps.edn` and the available `:dev` and `:test` aliases.
 Otherwise start Babashka at `bb.edn`. The injected reader enables `:bb`
 and the reloader includes `.bb` files. Both REPLs persist across checks.
 
@@ -117,8 +117,7 @@ version, so the use of its internal `parse` namespace is safe until we upgrade i
 
 ## Options
 
-`--timeout SECONDS` changes the time limit, which is 20 seconds by default. There is no
-configuration file.
+`--timeout SECONDS` changes the time limit, which is 20 seconds by default. The optional `cljdev.edn` at the project root can set `:runtime` to `:bb` or `:jvm`.
 
 ## Open questions
 

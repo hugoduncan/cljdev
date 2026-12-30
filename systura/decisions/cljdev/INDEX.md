@@ -38,11 +38,12 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D23 Run All Tests in the Project REPL](decisions/CLJDEV-D23-run-all-tests-in-the-project-repl.md)
 - [CLJDEV-D24 Isolate clj-kondo Analysis Writes](decisions/CLJDEV-D24-isolate-clj-kondo-analysis-writes.md)
 - [CLJDEV-D25 Manage a Private REPL per Project](decisions/CLJDEV-D25-manage-a-private-repl-per-project.md)
+- [CLJDEV-D26 Select the Runtime in cljdev.edn](decisions/CLJDEV-D26-select-the-runtime-in-cljdev-edn.md)
 
 ## Retired choices
 
 - [CLJDEV-D3 Start the Project REPL from an nrepl Alias](decisions/archived/CLJDEV-D3-start-the-project-repl-from-an-nrepl-alias.md), replaced by CLJDEV-D6
-- [CLJDEV-D20 Use Babashka for bb-only Projects](decisions/archived/CLJDEV-D20-use-babashka-for-bb-only-projects.md), replaced by CLJDEV-D25
+- [CLJDEV-D20 Use Babashka for bb-only Projects](decisions/archived/CLJDEV-D20-use-babashka-for-bb-only-projects.md), replaced by CLJDEV-D25 and CLJDEV-D26
 
 ## Open questions
 

@@ -48,18 +48,34 @@
     (some (fn [config] (some #(when (.isFile (io/file % config)) %) from-root))
           ["deps.edn" "bb.edn"])))
 
-(defn- bb-project?
+(defn- settings
   [dir]
-  (and (.isFile (io/file dir "bb.edn"))
-       (not (.isFile (io/file dir "deps.edn")))))
+  (let [file (io/file dir "cljdev.edn")
+        config (if (.isFile file) (edn/read-string (slurp file)) {})]
+    (when-not (and (map? config) (every? #{:runtime} (keys config)))
+      (throw (ex-info "Expected a cljdev.edn map with an optional :runtime key." {})))
+    (when-not (#{:bb :jvm} (get config :runtime :jvm))
+      (throw (ex-info "Expected :runtime :bb or :jvm in cljdev.edn." {})))
+    config))
+
+(defn- runtime
+  [dir]
+  (or (:runtime (settings dir))
+      (if (and (.isFile (io/file dir "bb.edn"))
+               (not (.isFile (io/file dir "deps.edn")))) :bb :jvm)))
 
 (defn startup
   "Returns the runtime and aliases for a new cljdev process."
   [dir]
-  (if (bb-project? dir)
-    {:runtime :bb}
-    (let [deps (edn/read-string {:default tagged-literal} (slurp (io/file dir "deps.edn")))]
-      {:runtime :jvm :aliases (filterv #(contains? (:aliases deps) %) [:dev :test])})))
+  (let [kind (runtime dir)
+        manifest (if (= :bb kind) "bb.edn" "deps.edn")
+        file (io/file dir manifest)]
+    (when-not (.isFile file)
+      (throw (ex-info (str "The " (name kind) " runtime requires " manifest " in " dir) {})))
+    (if (= :bb kind)
+      {:runtime :bb}
+      (let [deps (edn/read-string {:default tagged-literal} (slurp file))]
+        {:runtime :jvm :aliases (filterv #(contains? (:aliases deps) %) [:dev :test])}))))
 
 (defn- classpath-prefix
   [dir path]
@@ -84,7 +100,7 @@
   (let [base (or (root dir) (git-root dir))
         files (when base
                 (apply git base "ls-files" "--cached" "--others" "--exclude-standard" "-z" "--"
-                       (cond-> ["*.clj" "*.cljc"] (bb-project? base) (conj "*.bb"))))]
+                       (cond-> ["*.clj" "*.cljc"] (= :bb (runtime base)) (conj "*.bb"))))]
     (when-not files
       (throw (ex-info "Cannot list Clojure files in this Git project." {:dir dir})))
     (into #{} (comp (remove str/blank?)
