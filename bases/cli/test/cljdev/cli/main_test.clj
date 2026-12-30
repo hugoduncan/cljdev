@@ -11,9 +11,12 @@
   (is (= {:command :check :timeout-ms 5000}
          (main/parse-args ["check" "--timeout" "5"])))
   (is (= {:command :help} (main/parse-args []) (main/parse-args ["check" "--help"])))
+  (is (= {:command :test-gaps :namespace 'app.core}
+         (main/parse-args ["test-gaps" "app.core"])))
   (testing "refuses what it does not know"
     (is (every? (comp :error main/parse-args)
-                [["build"] ["check" "--timeout"] ["check" "--timeout" "x"]
+                [["build"] ["test-gaps"] ["test-gaps" "--timeout"] ["test-gaps" "a" "b"]
+                 ["check" "--timeout"] ["check" "--timeout" "x"]
                  ["check" "--timeout" "0"] ["check" "a.clj"]]))))
 
 (deftest rename-test

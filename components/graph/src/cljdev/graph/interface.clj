@@ -13,6 +13,13 @@
                          (reduce #(update %1 %2 (fnil conj #{}) caller) index targets))
                        {} dependencies)})
 
+(defn reduce-analysis
+  "Reduces batches of raw clj-kondo analysis for consumers that need call sites.
+   Throws on syntax errors or incomplete batches. Scripts need not define a namespace."
+  [f init paths]
+  (reduce (fn [acc batch] (f acc (analysis/run-kondo batch true)))
+          init (partition-all 100 paths)))
+
 (defn index-files
   "Adds :analysis to the requested entries of a canonical path -> file map.
    Keep the entry for unchanged content; discard it when that file changes.
@@ -55,34 +62,42 @@
 
 (defn- reduce-layers
   "Visit each node once at its shortest distance. Stop only after a complete layer."
-  [graph direction roots f init]
-  (let [edges (case direction
-                :callers (:callers graph)
-                :dependencies (:dependencies graph))]
-    (loop [seen #{} layer (set roots) distance 0 result init]
-      (if (empty? layer)
-        result
-        (let [step (f result layer distance)]
-          (if (reduced? step)
-            @step
-            (let [visited (into seen layer)]
-              (recur visited (into #{} (comp (mapcat edges) (remove visited)) layer)
-                     (inc distance) step))))))))
+  [edges roots f init]
+  (loop [seen #{} layer (set roots) distance 0 result init]
+    (if (empty? layer)
+      result
+      (let [step (f result layer distance)]
+        (if (reduced? step)
+          @step
+          (let [visited (into seen layer)]
+            (recur visited (into #{} (comp (mapcat edges) (remove visited)) layer)
+                   (inc distance) step)))))))
+
+(defn distances-by
+  "Returns shortest distances from roots when successors depend on the traversal state."
+  [successors roots]
+  (reduce-layers successors roots
+                 (fn [found layer distance]
+                   (into found (map #(vector % distance)) layer))
+                 {}))
+
+(defn- edges
+  [graph direction]
+  (case direction
+    :callers (:callers graph)
+    :dependencies (:dependencies graph)))
 
 (defn distances
   "Returns node -> shortest distance from any root, including roots at zero.
    Follow :callers for change impact or :dependencies for prerequisites."
   [graph direction roots]
-  (reduce-layers graph direction roots
-                 (fn [found layer distance]
-                   (into found (map #(vector % distance)) layer))
-                 {}))
+  (distances-by (edges graph direction) roots))
 
 (defn nearest
   "Returns all matches of pred at the first matching distance from roots.
    Returns #{} if none match. Direction is :callers or :dependencies."
   [graph direction roots pred]
-  (reduce-layers graph direction roots
+  (reduce-layers (edges graph direction) roots
                  (fn [found layer _]
                    (let [matches (into #{} (filter pred) layer)]
                      (if (seq matches) (reduced matches) found)))

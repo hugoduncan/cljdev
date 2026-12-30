@@ -16,17 +16,33 @@
                (fnil conj #{}) (symbol (str to) (str var-name)))
     index))
 
+(defn run-kondo
+  "Returns clj-kondo analysis for a batch.
+   With --skip-lint malformed source can return partial definitions."
+  [paths check-syntax?]
+  (let [config {:output {:format :edn :analysis true :canonical-paths true}}
+        args (cond-> ["clj-kondo" "--parallel" "--cache" "false"]
+               (not check-syntax?) (conj "--skip-lint")
+               true (conj "--config" (pr-str config) "--lint"))
+        {:keys [exit out err]} (apply shell/sh (into args paths))
+        ;; Lint warnings and errors have nonzero exits even with complete analysis.
+        {:keys [analysis findings summary]} (when (seq out) (edn/read-string out))
+        {:keys [var-definitions var-usages namespace-definitions]} analysis]
+    (when-let [problem (some #(when (= :syntax (:type %)) %) findings)]
+      (throw (ex-info (str (:filename problem) ":" (:row problem) " " (:message problem)) problem)))
+    (when-not (and (if check-syntax? (#{0 2 3} exit) (zero? exit))
+                   (vector? var-usages) (vector? var-definitions) (vector? namespace-definitions)
+                   (or (not check-syntax?) (= (count paths) (:files summary))))
+      (throw (ex-info (str "Incomplete clj-kondo analysis. " err) {:exit exit})))
+    analysis))
+
 (defn- analyze
   [paths]
-  (let [config {:output {:format :edn :analysis true :canonical-paths true}}
-        {:keys [exit out err]} (apply shell/sh "clj-kondo" "--parallel" "--cache" "false"
-                                      "--skip-lint" "--config" (pr-str config) "--lint" paths)
-        {:keys [var-definitions var-usages namespace-definitions]}
-        (when (zero? exit) (:analysis (edn/read-string out)))
+  (let [{:keys [var-definitions var-usages namespace-definitions]} (run-kondo paths false)
         missing (set/difference (set paths) (into #{} (map :filename) namespace-definitions))]
     ;; An incomplete batch must never masquerade as a graph with no references.
-    (when-not (and (vector? var-usages) (vector? var-definitions) (empty? missing))
-      (throw (ex-info "Incomplete clj-kondo analysis" {:missing missing :exit exit :err err})))
+    (when (seq missing)
+      (throw (ex-info "Incomplete clj-kondo analysis" {:missing missing})))
     (reduce add-reference (reduce add-definition {} var-definitions) var-usages)))
 
 (defn index-files

@@ -1,1 +1,3 @@
-{:paths ["src"] :deps {} :aliases {:test {:extra-paths ["test"] :extra-deps {}}}}
+{:paths ["src"]
+ :deps {rewrite-clj/rewrite-clj {:mvn/version "1.3.59"}}
+ :aliases {:test {:extra-paths ["test"] :extra-deps {}}}}

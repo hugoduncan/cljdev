@@ -5,8 +5,9 @@ See [query examples](../ramora/dependency-graph.md) and [CLJDEV-D15](../systura/
 When adding graph namespaces, include their source in `cljdev.cli.checker` in
 load order: the target project does not have cljdev on its classpath.
 
-The proposed `test-gaps` command is not implemented. Its [direct test rule](../systura/decisions/cljdev/decisions/CLJDEV-D19-count-direct-calls-through-a-test-helper.md)
-needs call sites and redefinition scope, not just the checker's reference graph.
+`bb cljdev test-gaps NAMESPACE` implements the [direct test rule](../systura/decisions/cljdev/decisions/CLJDEV-D19-count-direct-calls-through-a-test-helper.md).
+`cljdev.cli.gaps` uses clj-kondo call sites and rewrite-clj binding positions,
+not the checker's reference edges. The command scans Git files without a REPL.
 
 `bb code-lint` loads the shared rules from `.clj-kondo/clj-standards/config.edn`.
 Keep benchmark exceptions in `.clj-kondo/config.edn`, not in the shared copy.

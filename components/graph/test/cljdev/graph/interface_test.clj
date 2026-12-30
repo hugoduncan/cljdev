@@ -30,6 +30,27 @@
       (finally
         (run! io/delete-file [a b dir])))))
 
+(deftest analysis-test
+  ;; A call-site consumer needs data that a plain reference graph discards.
+  (with-sources
+    (fn [a b]
+      (spit b "(ns b (:require [a :as a])) (defn- h [] [a/f (a/f)])")
+      (let [{:keys [var-definitions var-usages]}
+            (graph/reduce-analysis merge {} [a b])]
+        (is (:private (some #(when (= 'h (:name %)) %) var-definitions)))
+        (is (= {nil 1, 0 1}
+               (frequencies (into [] (comp (filter #(= 'h (:from-var %)))
+                                           (filter #(= 'f (:name %)))
+                                           (map :arity)) var-usages))))))))
+
+(deftest stateful-distances-test
+  ;; Different paths to the same var can rule out different successors.
+  (let [edges {[:test #{}] [[:helper #{:f}] [:helper #{}]]
+               [:helper #{}] [[:f #{}]]
+               [:f #{}] [[:helper #{}]]}]
+    (is (= {[:test #{}] 0 [:helper #{:f}] 1 [:helper #{}] 1 [:f #{}] 2}
+           (graph/distances-by edges [[:test #{}]])))))
+
 (deftest var-graph-test
   ;; A snapshot answers queries about unloaded code even after the source changes.
   (with-sources

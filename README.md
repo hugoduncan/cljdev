@@ -76,6 +76,24 @@ classpath includes your tests. The first check looks for changes against Git
 See [how a check works](ramora/inner-loop-design.md) for test selection, exit
 codes and limitations.
 
+## Find public functions without a direct test
+
+```sh
+bb cljdev test-gaps my.app.core
+```
+
+The report lists functions with **no test call path** and those reached
+**indirectly only**, with the shortest distance in calls from a `deftest`.
+A direct test calls the function itself or through one helper in the test's
+namespace. Passing a function as a value or calling a replacement under
+`with-redefs` doesn't count. Replacing an unrelated dependency is fine.
+
+This command requires `clj-kondo` on `PATH`. It scans tracked and non-ignored
+untracked `.clj` and `.cljc` files in the Git project, not the REPL classpath.
+It neither loads the project nor runs tests. Dynamic calls and computed
+redefinitions can escape analysis. Use the report to investigate gaps, not as
+runtime coverage. It exits 0 even with gaps, or 3 if it cannot produce a report.
+
 ## AI use
 
 AI assistants helped write the code and documentation. Review generated changes

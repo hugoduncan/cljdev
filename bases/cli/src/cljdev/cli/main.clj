@@ -1,6 +1,7 @@
 (ns cljdev.cli.main
   "The cljdev command."
   (:require [cljdev.cli.checker :as checker]
+            [cljdev.cli.gaps :as gaps]
             [cljdev.cli.project :as project]
             [cljdev.cli.render :as render]
             [cljdev.nrepl-client.interface :as nrepl]
@@ -9,28 +10,37 @@
 
 (def ^:private usage
   "Usage: cljdev check [--timeout SECONDS]
+       cljdev test-gaps NAMESPACE
 
-Reloads changed code in the project REPL (starting one if necessary).
+test-gaps lists public functions without a direct test. Requires clj-kondo.
+No REPL or test run. Exits 0 even if there are gaps, 3 on error.
+
+check reloads changed code in the project REPL (starting one if necessary).
 Runs the nearest tests for each changed var using clj-kondo, or the affected
 namespaces' tests when analysis is unavailable or inconclusive.
 
   --timeout SECONDS   time limit, 20 by default. Keep it shorter than the
                       timeout of the tool that runs this command.
 
-Exit codes:
+check exit codes:
   0  passed, or nothing changed
   1  a file is unreadable, a load failed, a test failed, or time ran out
   2  no tests reach the change
   3  the check could not run")
 
 (defn parse-args
-  "Returns {:command :timeout-ms} for args, or {:error message}."
+  "Returns a command with its options for args, or {:error message}."
   [args]
   (let [[command & options] args
         [option seconds & more] options
         timeout (some-> seconds parse-long)]
     (cond
       (or (empty? args) (some #{"--help" "-h" "help"} args)) {:command :help}
+      (= "test-gaps" command)
+      (if (and (= 1 (count options)) (not (str/blank? option))
+               (not (re-find #"^-|[\s/:]" option)))
+        {:command :test-gaps :namespace (symbol option)}
+        {:error "Expected test-gaps NAMESPACE"})
       (not= "check" command)  {:error (str "Unknown command: " command)}
       (empty? options)        {:command :check :timeout-ms 20000}
       (and (= "--timeout" option) timeout (pos? timeout) (empty? more))
@@ -111,22 +121,23 @@ Exit codes:
       :else
       (cannot-run "There is no REPL, and no deps.edn to start one with."))))
 
-(defn- run
-  [args]
-  (let [{:keys [command timeout-ms error]} (parse-args args)]
-    (cond
-      error              (cannot-run (str error "\n\n" usage))
-      (= :help command)  {:text usage :exit 0}
-      :else              (try
-                           (check (System/getProperty "user.dir") timeout-ms)
-                           (catch Exception e
-                             (cannot-run (str "The check could not run. "
-                                              (.getName (class e)) ": "
-                                              (ex-message e))))))))
+(defn run
+  "Runs a command from dir, returning the text and exit code."
+  [dir args]
+  (let [{:keys [command timeout-ms error] sym :namespace} (parse-args args)]
+    (try
+      (case command
+        :help {:text usage :exit 0}
+        :test-gaps {:text (gaps/render (gaps/report (project/source-paths dir) sym)) :exit 0}
+        :check (check dir timeout-ms)
+        (cannot-run (str error "\n\n" usage)))
+      (catch Exception e
+        (cannot-run (str (if (= :check command) "The check" "test-gaps")
+                         " could not run. " (.getName (class e)) ": " (ex-message e)))))))
 
 (defn -main
   "Runs the command and exits with its exit code."
   [& args]
-  (let [{:keys [text exit]} (run args)]
+  (let [{:keys [text exit]} (run (System/getProperty "user.dir") args)]
     (println text)
     (System/exit exit)))

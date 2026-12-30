@@ -149,3 +149,17 @@
                 (map #(.getCanonicalPath (io/file project-dir %)))
                 (remove (fn [path] (some #(str/starts-with? path %) prefixes))))
           (str/split (or files "") #"\u0000"))))
+
+(defn source-paths
+  "Returns existing tracked and non-ignored untracked Clojure files under the project root."
+  [dir]
+  (let [base (or (root dir) (git-root dir))
+        files (when base (git base "ls-files" "--cached" "--others" "--exclude-standard" "-z"
+                              "--" "*.clj" "*.cljc"))]
+    (when-not files
+      (throw (ex-info "Cannot list Clojure files in this Git project." {:dir dir})))
+    (into #{} (comp (remove str/blank?)
+                    (map #(io/file base %))
+                    (filter #(.isFile ^File %))
+                    (map #(.getCanonicalPath ^File %)))
+          (str/split files #"\u0000"))))
