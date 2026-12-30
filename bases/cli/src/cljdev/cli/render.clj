@@ -3,6 +3,17 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]))
 
+(defn config
+  "Shows settings for the next run, not the state of a running process."
+  [{:keys [dir config-file runtime explicit? manifest aliases exclude-paths]} kondo?]
+  (str "Project: " dir
+       "\nConfiguration: " (or config-file "defaults (no cljdev.edn)")
+       "\nRuntime: " (name runtime) (if explicit? " (explicit)" " (default)")
+       "\nManifest: " manifest
+       (when aliases (str "\nAliases: " (pr-str aliases)))
+       "\nExcluded: " (pr-str exclude-paths)
+       "\nclj-kondo: " (if kondo? "available" "not found on PATH")))
+
 (def ^:private max-failure-characters
   "How much text to print for failures. The first one is printed in any case."
   4000)

@@ -42,6 +42,7 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D27 Exclude Directories from Git Discovery](decisions/CLJDEV-D27-exclude-directories-from-git-discovery.md)
 - [CLJDEV-D28 Restart on Startup Configuration Changes](decisions/CLJDEV-D28-restart-on-startup-configuration-changes.md)
 - [CLJDEV-D29 Show Help for One Command](decisions/CLJDEV-D29-show-help-for-one-command.md)
+- [CLJDEV-D30 Make Project Setup Discoverable from the CLI](decisions/CLJDEV-D30-make-project-setup-discoverable-from-the-cli.md)
 
 ## Retired choices
 

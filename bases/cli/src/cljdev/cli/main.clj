@@ -2,85 +2,12 @@
   "The cljdev command."
   (:require [cljdev.cli.checker :as checker]
             [cljdev.cli.gaps :as gaps]
+            [cljdev.cli.help :as help]
             [cljdev.cli.project :as project]
             [cljdev.cli.render :as render]
             [cljdev.cli.repl :as repl]
             [cljdev.nrepl-client.interface :as nrepl]
             [clojure.string :as str]))
-
-(def ^:private usage
-  "Usage: cljdev COMMAND [OPTIONS]
-
-  check      Reload changes and run the nearest tests.
-  test       Reload changes and run all tests on the REPL classpath.
-  test-gaps  List public functions without a direct test in a namespace.
-  start      Start or reuse the project's private cljdev REPL.
-  status     Show the REPL state.
-  stop       Stop the REPL.
-  restart    Start a fresh REPL.
-
-Use cljdev COMMAND --help or cljdev help COMMAND for details.")
-
-(defn- test-help
-  [command description success]
-  (str "Usage: cljdev " command " [--timeout SECONDS]\n\n"
-       description "\n\n"
-       "  --timeout SECONDS   Time limit in positive whole seconds (default: 20).
-                      Use a shorter limit than the tool that runs cljdev.
-
-Exit codes:
-  0  " success "
-  1  A file was unreadable, a load or test failed, or time ran out.
-  2  No tests ran.
-  3  The command could not run."))
-
-(def ^:private command-help
-  {"check"
-   (test-help "check"
-              "Reload changes in the private cljdev REPL. Start it if necessary.
-Use clj-kondo to find the nearest tests for each changed var. If analysis
-is unavailable or inconclusive, run tests in the affected namespaces."
-              "Tests passed or nothing changed.")
-
-   "test"
-   (test-help "test"
-              "Reload changes and run all clojure.test tests on the private cljdev REPL's
-classpath, even if nothing changed. Start the REPL if necessary."
-              "Tests passed.")
-
-   "test-gaps"
-   "Usage: cljdev test-gaps NAMESPACE
-
-List public functions without a direct test in NAMESPACE (for example, app.core).
-A call through one helper in the test namespace counts as a direct test.
-Requires clj-kondo. Does not start a REPL or run tests.
-
-Exit codes:
-  0  Scan completed, even if there are gaps.
-  3  The scan could not run."
-
-   "start"
-   "Usage: cljdev start
-
-Start the project's private cljdev REPL. Reuse a running REPL unless its
-startup settings changed."
-
-   "status"
-   "Usage: cljdev status
-
-Show whether the private cljdev REPL is stopped, starting or running.
-Show the runtime, PID and log path if available. Never start a REPL."
-
-   "stop"
-   "Usage: cljdev stop
-
-Stop the project's private cljdev REPL if it is running.
-Leave the developer's REPL alone."
-
-   "restart"
-   "Usage: cljdev restart
-
-Discard any existing private cljdev REPL and start a fresh one for this project."})
 
 (def ^:private help-args #{"--help" "-h" "help"})
 
@@ -93,8 +20,13 @@ Discard any existing private cljdev REPL and start a fresh one for this project.
     (cond
       (or (empty? args) (some help-args args))
       (let [topic (if (help-args command) option command)]
-        (cond-> {:command :help}
-          topic (assoc :topic topic)))
+        (cond
+          (or (nil? topic) (help-args topic)) {:command :help}
+          (contains? help/topics topic) {:command :help :topic topic}
+          :else {:error (str "Unknown help topic: " topic)}))
+
+      (= "config" command)
+      (if (empty? options) {:command :config} {:error "Expected config without options"})
 
       (= "test-gaps" command)
       (if (and (= 1 (count options)) (not (str/blank? option))
@@ -112,6 +44,10 @@ Discard any existing private cljdev REPL and start a fresh one for this project.
 (defn- cannot-run
   [message]
   {:text message :exit 3})
+
+(defn- no-project
+  []
+  (cannot-run "No deps.edn or bb.edn found for this project. See cljdev help config."))
 
 (defn- outside-classpath
   "Warns about test files outside the classpath on full runs or when no tests ran."
@@ -140,7 +76,7 @@ Discard any existing private cljdev REPL and start a fresh one for this project.
   (let [deadline (+ (System/currentTimeMillis) timeout-ms)
         root (project/root dir)]
     (cond
-      (not root) (cannot-run "No deps.edn or bb.edn found for this project.")
+      (not root) (no-project)
       (#{:status :stop :start :restart} command)
       (assoc (repl/manage root command (when (#{:start :restart} command) (project/startup root))
                           deadline nil) :exit 0)
@@ -166,15 +102,19 @@ Discard any existing private cljdev REPL and start a fresh one for this project.
   (let [{:keys [command timeout-ms error topic] sym :namespace} (parse-args args)]
     (try
       (case command
-        :help {:text (get command-help topic usage) :exit 0}
+        :help {:text (get help/topics topic help/overview) :exit 0}
+        :config (if-let [root (project/root dir)]
+                  {:text (render/config (project/configuration root) (project/kondo-available?)) :exit 0}
+                  (no-project))
         :test-gaps {:text (gaps/render (gaps/report (project/source-paths dir) sym)) :exit 0}
         (:start :stop :status :restart) (run-in-repl dir {:command command :timeout-ms timeout-ms})
         :check (check dir timeout-ms)
         :test (run-in-repl dir {:timeout-ms timeout-ms :all? true})
-        (cannot-run (str error "\n\n" usage)))
+        (cannot-run (str error "\n\n" help/overview)))
       (catch Exception e
-        (cannot-run (str (if (= :test-gaps command) "test-gaps" "The check")
-                         " could not run. " (.getName (class e)) ": " (ex-message e)))))))
+        (if-let [topic-name (:help (ex-data e))]
+          (cannot-run (str (ex-message e) "\nSee cljdev help " topic-name "."))
+          (cannot-run (str (name command) " could not run. " (.getName (class e)) ": " (ex-message e))))))))
 
 (defn -main
   "Runs the command and exits with its exit code."

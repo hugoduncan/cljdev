@@ -48,6 +48,7 @@ bb cljdev --help
 
 For help with one command, use `bb cljdev check --help`, `bb cljdev check -h`
 or `bb cljdev help check`. Replace `check` with any command name.
+Use `bb cljdev help workflow` to learn how to verify an edit and interpret the result.
 
 The dependency belongs to the task, not your project's `deps.edn`. To share
 this setup without requiring a sibling checkout, [pin the task to a Git commit](skills/clojure-repl-feedback/references/install-bb-task.md).
@@ -67,6 +68,11 @@ For another agent, use its project skills directory instead. You can run the
 task yourself without installing the skill.
 
 ## Project settings
+
+Run `bb cljdev help config` for all settings and defaults. Run `bb cljdev config`
+to see the project root, runtime, manifest, exclusions and `clj-kondo` availability
+for the next run. This does not start or change a REPL. Use `bb cljdev status`
+to inspect the current process.
 
 Both keys in `cljdev.edn` are optional. For a Babashka library with example
 projects under `corpus/`, use:

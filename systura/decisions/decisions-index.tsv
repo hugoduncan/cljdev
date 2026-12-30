@@ -19,6 +19,7 @@ CLJDEV-D26	cljdev	Select the Runtime in cljdev.edn	systura/decisions/cljdev/deci
 CLJDEV-D27	cljdev	Exclude Directories from Git Discovery	systura/decisions/cljdev/decisions/CLJDEV-D27-exclude-directories-from-git-discovery.md
 CLJDEV-D28	cljdev	Restart on Startup Configuration Changes	systura/decisions/cljdev/decisions/CLJDEV-D28-restart-on-startup-configuration-changes.md
 CLJDEV-D29	cljdev	Show Help for One Command	systura/decisions/cljdev/decisions/CLJDEV-D29-show-help-for-one-command.md
+CLJDEV-D30	cljdev	Make Project Setup Discoverable from the CLI	systura/decisions/cljdev/decisions/CLJDEV-D30-make-project-setup-discoverable-from-the-cli.md
 CLJDEV-D4	cljdev	Adopt Project Tooling Setup	systura/decisions/cljdev/decisions/CLJDEV-D4-adopt-project-tooling-setup.md
 CLJDEV-D5	cljdev	Use a Polylith Layout	systura/decisions/cljdev/decisions/CLJDEV-D5-use-a-polylith-layout.md
 CLJDEV-D6	cljdev	Start the Project REPL with Development Paths	systura/decisions/cljdev/decisions/CLJDEV-D6-start-the-project-repl-with-development-paths.md

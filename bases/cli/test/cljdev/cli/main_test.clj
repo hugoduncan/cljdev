@@ -16,7 +16,7 @@
          (main/parse-args ["test-gaps" "app.core"])))
   (testing "refuses what it does not know"
     (is (every? (comp :error main/parse-args)
-                [["build"] ["test" "--timeout" "0"] ["test" "extra"]
+                [["build"] ["config" "extra"] ["test" "--timeout" "0"] ["test" "extra"]
                  ["test-gaps"] ["test-gaps" "--timeout"] ["test-gaps" "a" "b"]
                  ["check" "--timeout"] ["check" "--timeout" "x"]
                  ["check" "--timeout" "0"] ["check" "a.clj"]]))))
@@ -29,6 +29,7 @@
     (doseq [[command arguments] {"check" " [--timeout SECONDS]"
                                  "test" " [--timeout SECONDS]"
                                  "test-gaps" " NAMESPACE"
+                                 "config" ""
                                  "start" "" "status" "" "stop" "" "restart" ""}]
       (testing command
         (is (str/includes? (:text overview) (str "  " command " ")))
@@ -37,6 +38,23 @@
           (is (= result (main/run nil [command "-h"]) (main/run nil ["help" command])))
           (is (= (str "Usage: cljdev " command arguments) (first (str/split-lines text))))
           (is (= (str/includes? arguments "--timeout") (str/includes? text "--timeout"))))))))
+
+(deftest help-topics-test
+  ;; An agent can discover setup and recovery steps before it has a project.
+  (let [overview (:text (main/run nil ["--help"]))]
+    (doseq [[topic terms] {"config" ["cljdev.edn" ":runtime" ":bb" ":jvm" ":exclude-paths" "bb.edn" "deps.edn"]
+                           "workflow" ["cljdev check" "NOTHING CHANGED" "NO TESTS REACHED"
+                                       "TIMED OUT" "cljdev test" "fresh process"]}]
+      (is (str/includes? overview (str "help " topic)))
+      (let [{:keys [exit text]} (main/run nil ["help" topic])]
+        (is (= 0 exit))
+        (doseq [term terms]
+          (is (str/includes? text term) term)))))
+  (testing "unknown topics are not successful help requests"
+    (doseq [args [["help" "typo"] ["typo" "--help"]]]
+      (let [{:keys [exit text]} (main/run nil args)]
+        (is (= 3 exit))
+        (is (str/includes? text "Unknown help topic: typo"))))))
 
 (deftest rename-test
   ;; Tests that the injected namespaces are separate from the project's own, and that

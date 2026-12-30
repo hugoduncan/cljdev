@@ -59,22 +59,35 @@
        (not-any? #{".."} (str/split path #"/"))
        (not (str/blank? (str (.normalize (.toPath (io/file path))))))))
 
+(defn- config-error
+  [message]
+  (ex-info message {:help "config"}))
+
+(defn- read-config
+  [file read-file]
+  (try
+    (read-file file)
+    (catch Exception e
+      ;; A parser exception can contain credentials from the manifest.
+      (throw (ex-info (str "Cannot read " file ". Check the file and its syntax.")
+                      {:help "config"} e)))))
+
 (defn- settings
   [dir]
   (let [file (io/file dir "cljdev.edn")
-        config (if (.isFile file) (edn/read-string (slurp file)) {})]
+        config (if (.isFile file) (read-config file #(edn/read-string (slurp %))) {})]
     (when-not (and (map? config) (every? #{:runtime :exclude-paths} (keys config)))
-      (throw (ex-info "Expected a cljdev.edn map with only :runtime and :exclude-paths." {})))
+      (throw (config-error "Expected a cljdev.edn map with only :runtime and :exclude-paths.")))
     (when-not (#{:bb :jvm} (get config :runtime :jvm))
-      (throw (ex-info "Expected :runtime :bb or :jvm in cljdev.edn." {})))
+      (throw (config-error "Expected :runtime :bb or :jvm in cljdev.edn.")))
     (let [paths (get config :exclude-paths [])]
       (when-not (and (vector? paths) (every? relative-directory? paths))
-        (throw (ex-info "Expected project-relative directories in cljdev.edn :exclude-paths." {}))))
+        (throw (config-error "Expected project-relative directories in cljdev.edn :exclude-paths."))))
     config))
 
 (defn- runtime
-  [dir]
-  (or (:runtime (settings dir))
+  [dir config]
+  (or (:runtime config)
       (if (and (.isFile (io/file dir "bb.edn"))
                (not (.isFile (io/file dir "deps.edn")))) :bb :jvm)))
 
@@ -100,21 +113,40 @@
     (.encodeToString (Base64/getEncoder)
                      (.digest (MessageDigest/getInstance "SHA-256") (.getBytes data "UTF-8")))))
 
-(defn startup
-  "Returns the runtime and aliases for a new cljdev process."
+(defn configuration
+  "Resolves settings for the next run. Does not start a REPL or resolve dependencies."
   [dir]
-  (let [kind (runtime dir)
+  (let [config (settings dir)
+        kind (runtime dir config)
         manifest (if (= :bb kind) "bb.edn" "deps.edn")
-        file (io/file dir manifest)]
+        file (io/file dir manifest)
+        options (io/file dir "cljdev.edn")]
     (when-not (.isFile file)
-      (throw (ex-info (str "The " (name kind) " runtime requires " manifest " in " dir) {})))
-    (if (= :bb kind)
-      {:runtime :bb :classpath (fingerprint (bb-classpath file))}
-      (let [deps (edn/read-string {:default tagged-literal} (slurp file))]
-        (when-not (map? deps)
-          (throw (ex-info "Expected a map in deps.edn." {})))
-        {:runtime :jvm :classpath (fingerprint deps)
-         :aliases (filterv #(contains? (:aliases deps) %) [:dev :test])}))))
+      (throw (config-error (str "The " (name kind) " runtime requires " manifest " in " dir))))
+    (let [data (if (= :bb kind)
+                 (read-config file bb-classpath)
+                 (read-config file #(edn/read-string {:default tagged-literal} (slurp %))))]
+      (when-not (map? data)
+        (throw (config-error (str "Expected a map in " manifest "."))))
+      (cond-> {:dir dir :config-file (when (.isFile options) options)
+               :manifest manifest :runtime kind :explicit? (contains? config :runtime)
+               :exclude-paths (get config :exclude-paths [])
+               :classpath (fingerprint data)}
+        (= :jvm kind) (assoc :aliases (filterv #(contains? (:aliases data) %) [:dev :test]))))))
+
+(defn startup
+  "Returns only the settings that determine whether to replace the private REPL."
+  [dir]
+  (select-keys (configuration dir) [:runtime :classpath :aliases]))
+
+(defn kondo-available?
+  "Checks the CLI's PATH without executing clj-kondo."
+  []
+  (boolean
+   (some (fn [dir]
+           (let [file (io/file dir "clj-kondo")]
+             (and (.isFile file) (.canExecute file))))
+         (str/split (or (System/getenv "PATH") "") #":"))))
 
 (defn- classpath-prefix
   [dir path]
@@ -145,7 +177,7 @@
   (let [base (or (root dir) (git-root dir))
         files (when base
                 (apply git base "ls-files" "--cached" "--others" "--exclude-standard" "-z" "--"
-                       (cond-> ["*.clj" "*.cljc"] (= :bb (runtime base)) (conj "*.bb"))))]
+                       (cond-> ["*.clj" "*.cljc"] (= :bb (runtime base (settings base))) (conj "*.bb"))))]
     (when-not files
       (throw (ex-info "Cannot list Clojure files in this Git project." {:dir dir})))
     (into #{} (comp (remove str/blank?)
