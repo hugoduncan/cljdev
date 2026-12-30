@@ -4,6 +4,9 @@ For a new command, update `overview` and `topics` in `cljdev.cli.help`
 and the cases in `cljdev.cli.main-test/help-test`. Help must work without a
 project ([CLJDEV-D29](../systura/decisions/cljdev/decisions/CLJDEV-D29-show-help-for-one-command.md)).
 
+The [README](../README.md) uses `bb cljdev config` to verify installation and
+shows a real `check` failure. Keep the example in sync with `cljdev.cli.render`.
+
 `bb cljdev config` reports the next run, not the running REPL. Keep `project/startup`
 limited to the runtime, classpath fingerprint and aliases. The report must not
 expose manifest contents or trigger a restart. See [CLJDEV-D30](../systura/decisions/cljdev/decisions/CLJDEV-D30-make-project-setup-discoverable-from-the-cli.md).
