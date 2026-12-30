@@ -3,7 +3,7 @@
  :tasks
  {:init
   (def source-paths
-    ["bases" "benchmarks" "components" "development" "projects"
+    ["bases" "components" "development" "projects"
      "bb.edn" "deps.edn" "workspace.edn"])
 
   cljdev
@@ -14,12 +14,20 @@
   code-format
   {:doc      "Check or fix Clojure and EDN formatting with cljfmt: code-format [check|fix] [path ...]"
    :requires ([hugoduncan.bb-task-lib.cljfmt :as cljfmt])
-   :task     (cljfmt/run {:default-paths source-paths})}
+   :task     (cljfmt/run {:default-paths (conj source-paths "benchmarks")})}
 
   code-lint
   {:doc      "Lint with clj-kondo: code-lint [path ...]. --copy-configs imports the configs of dependencies"
    :requires ([hugoduncan.bb-task-lib.clj-kondo :as clj-kondo])
-   :task     (clj-kondo/run {:default-paths source-paths})}
+   ;; Independent benchmark scripts share the namespace `check`. Linting them
+   ;; together makes clj-kondo resolve one script's calls against the other.
+   :task     (do
+               (when-not (seq *command-line-args*)
+                 (doseq [path (babashka.fs/list-dir "benchmarks")
+                         :when (or (babashka.fs/directory? path)
+                                   (#{"clj" "cljc" "cljs" "edn" "bb"} (babashka.fs/extension path)))]
+                   (shell "clj-kondo" "--repro" "--lint" (str path))))
+               (clj-kondo/run {:default-paths source-paths}))}
 
   install-hooks
   {:doc  "Install the git commit hooks"
