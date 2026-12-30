@@ -48,5 +48,5 @@
    :task (shell "pre-commit" "run" "--all-files")}
 
   test
-  {:doc  "Run the tests of all the bricks with poly"
-   :task (shell "poly" "test" ":all-bricks" ":dev")}}}
+  {:doc  "Run all brick tests once in the development project"
+   :task (shell "poly" "test" ":all-bricks" "project:dev")}}}

@@ -20,7 +20,11 @@ See [CLJDEV-D16](../systura/decisions/cljdev/decisions/CLJDEV-D16-adopt-shared-c
 
 The timeout tests in `cljdev.checker.interface-test` use `with-blocked-check`.
 The first timeout can occur in any phase. Wait for the gate before checking
-progress. `bb test` runs these tests in both Polylith projects.
+progress.
+
+`bb test` runs all brick tests once in the development project
+([CLJDEV-D21](../systura/decisions/cljdev/decisions/CLJDEV-D21-run-all-brick-tests-once.md)).
+Use `poly test :all-bricks :dev` to check both project classpaths.
 
 The [development loops](../ramora/development-loops.md) reuse the project REPL for
 inner checks (CLJDEV-D17). Pre-commit enforcement of the outer loop (CLJDEV-D18)
