@@ -1,8 +1,12 @@
 (ns cljdev.graph.analysis
   "Static var references, grouped by the file that makes the reference."
   (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
             [clojure.java.shell :as shell]
-            [clojure.set :as set]))
+            [clojure.set :as set])
+  (:import (java.io File)
+           (java.nio.file Files FileVisitOption)
+           (java.nio.file.attribute FileAttribute)))
 
 (defn- add-definition
   [index {:keys [filename] ns-sym :ns var-name :name :as definition}]
@@ -16,15 +20,49 @@
                (fnil conj #{}) (symbol (str to) (str var-name)))
     index))
 
+(defn- project-config
+  []
+  ;; Match clj-kondo's search from the subprocess working directory.
+  (loop [dir (.getCanonicalFile (io/file (or shell/*sh-dir* ".")))]
+    (when dir
+      (let [config (io/file dir ".clj-kondo")]
+        (if (.exists config)
+          config
+          (recur (.getParentFile dir)))))))
+
+(defn- copy-config!
+  [^File source target]
+  ;; Copy link targets, not links through which clj-kondo could write back.
+  (with-open [entries (Files/newDirectoryStream (.toPath source))]
+    (doseq [entry entries
+            :when (not= ".cache" (str (.getFileName entry)))]
+      (with-open [paths (Files/walk entry (into-array FileVisitOption [FileVisitOption/FOLLOW_LINKS]))]
+        (doseq [path (iterator-seq (.iterator paths))
+                :when (.isFile (.toFile path))]
+          (let [file (io/file target (str (.relativize (.toPath source) path)))]
+            (io/make-parents file)
+            (io/copy (.toFile path) file)))))))
+
+(defn- invoke-kondo
+  [paths check-syntax?]
+  ;; --cache false does not prevent writes of inline configs and macro hooks.
+  (let [dir (.toFile (Files/createTempDirectory "cljdev-kondo" (into-array FileAttribute [])))
+        config {:output {:format :edn :analysis true :canonical-paths true}}
+        args (cond-> ["clj-kondo" "--parallel" "--cache" "false" "--config-dir" (str dir)]
+               (not check-syntax?) (conj "--skip-lint")
+               true (conj "--config" (pr-str config) "--lint"))]
+    (try
+      (when-let [source (project-config)]
+        (copy-config! source dir))
+      (apply shell/sh (into args paths))
+      (finally
+        (run! io/delete-file (reverse (file-seq dir)))))))
+
 (defn run-kondo
   "Returns clj-kondo analysis for a batch.
    With --skip-lint malformed source can return partial definitions."
   [paths check-syntax?]
-  (let [config {:output {:format :edn :analysis true :canonical-paths true}}
-        args (cond-> ["clj-kondo" "--parallel" "--cache" "false"]
-               (not check-syntax?) (conj "--skip-lint")
-               true (conj "--config" (pr-str config) "--lint"))
-        {:keys [exit out err]} (apply shell/sh (into args paths))
+  (let [{:keys [exit out err]} (invoke-kondo paths check-syntax?)
         ;; Lint warnings and errors have nonzero exits even with complete analysis.
         {:keys [analysis findings summary]} (when (seq out) (edn/read-string out))
         {:keys [var-definitions var-usages namespace-definitions]} analysis]

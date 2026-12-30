@@ -1,6 +1,7 @@
 (ns cljdev.graph.interface-test
   (:require [cljdev.graph.interface :as graph]
             [clojure.java.io :as io]
+            [clojure.java.shell :as shell]
             [clojure.test :refer [deftest is testing]])
   (:import (java.nio.file Files)
            (java.nio.file.attribute FileAttribute)))
@@ -28,7 +29,41 @@
       (spit b "(ns b (:require [a :as a]))\n(defn h [] (+ (a/f) (a/f) (a/g)))")
       (f a b)
       (finally
-        (run! io/delete-file [a b dir])))))
+        (run! io/delete-file (reverse (file-seq dir)))))))
+
+(defn- config-files
+  [dir]
+  (into {} (comp (filter #(.isFile %))
+                 (map (fn [file] [(str (.relativize (.toPath dir) (.toPath file))) (slurp file)])))
+        (file-seq dir)))
+
+(deftest project-config-test
+  ;; Both analysis modes need project rules, but must not install generated rules.
+  (with-sources
+    (fn [a b]
+      (let [dir (.getParentFile (io/file a))
+            config (io/file dir ".clj-kondo/config.edn")
+            hook (io/file dir ".clj-kondo/hooks/a.clj")]
+        (io/make-parents hook)
+        (spit config "{:lint-as {a/deff clojure.core/defn}
+                       :hooks {:macroexpand {a/emit hooks.a/emit}}}")
+        (spit hook "(ns hooks.a) (defmacro emit [] (list 'a/f))")
+        (spit a "(ns a)
+                 (defmacro with-x {:clj-kondo/config '{:lint-as {a/with-x clojure.core/let}}}
+                   [b & body] `(let ~b ~@body))
+                 (defmacro ^:clj-kondo/macroexpand-hook expand-x [] 1)
+                 (defn f [] 1)")
+        (spit b "(ns b (:require [a :as a])) (a/deff g [] (a/emit))")
+        (let [config-dir (.getParentFile config)
+              before (config-files config-dir)]
+          (shell/with-sh-dir dir
+            (testing "check follows the call that the project hook adds"
+              (is (= '#{b/g} (graph/callers (graph/build [a b]) 'a/f)))
+              (is (= before (config-files config-dir))))
+            (testing "test-gaps sees the definition that :lint-as introduces"
+              (let [analysis (graph/reduce-analysis merge {} [a b])]
+                (is (some #(= 'g (:name %)) (:var-definitions analysis))))
+              (is (= before (config-files config-dir))))))))))
 
 (deftest analysis-test
   ;; A call-site consumer needs data that a plain reference graph discards.

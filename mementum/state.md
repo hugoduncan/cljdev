@@ -16,6 +16,10 @@ load order: the target project does not have cljdev on its classpath.
 `cljdev.cli.gaps` uses clj-kondo call sites and rewrite-clj binding positions,
 not the checker's reference edges. The command scans Git files without a REPL.
 
+`cljdev.graph.analysis` runs clj-kondo with a temporary copy of the nearest
+`.clj-kondo` directory, without `.cache`. `--cache false` alone still lets
+clj-kondo write inline configs and macro hooks. See [CLJDEV-D24](../systura/decisions/cljdev/decisions/CLJDEV-D24-isolate-clj-kondo-analysis-writes.md).
+
 `bb code-lint` loads the shared rules from `.clj-kondo/clj-standards/config.edn`.
 Keep benchmark exceptions in `.clj-kondo/config.edn`, not in the shared copy.
 See [CLJDEV-D16](../systura/decisions/cljdev/decisions/CLJDEV-D16-adopt-shared-clj-kondo-standards.md).
