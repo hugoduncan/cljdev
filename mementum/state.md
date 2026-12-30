@@ -1,5 +1,9 @@
 # Working state
 
+For a new command, update the overview and `command-help` in `cljdev.cli.main`
+and the cases in `cljdev.cli.main-test/help-test`. Help must work without a
+project ([CLJDEV-D29](../systura/decisions/cljdev/decisions/CLJDEV-D29-show-help-for-one-command.md)).
+
 [CLJDEV-D25](../systura/decisions/cljdev/decisions/CLJDEV-D25-manage-a-private-repl-per-project.md)
 gives cljdev its own nREPL. `bb cljdev start|status|stop|restart` manages it.
 The lifecycle lock, PID, identity token and log are under `~/.cache/cljdev`,

@@ -12,7 +12,6 @@
          (main/parse-args ["check" "--timeout" "5"])))
   (is (= {:command :test :timeout-ms 20000} (main/parse-args ["test"])))
   (is (= {:command :test :timeout-ms 5000} (main/parse-args ["test" "--timeout" "5"])))
-  (is (= {:command :help} (main/parse-args []) (main/parse-args ["check" "--help"])))
   (is (= {:command :test-gaps :namespace 'app.core}
          (main/parse-args ["test-gaps" "app.core"])))
   (testing "refuses what it does not know"
@@ -21,6 +20,23 @@
                  ["test-gaps"] ["test-gaps" "--timeout"] ["test-gaps" "a" "b"]
                  ["check" "--timeout"] ["check" "--timeout" "x"]
                  ["check" "--timeout" "0"] ["check" "a.clj"]]))))
+
+(deftest help-test
+  ;; Help needs no project, even for a command that normally starts or stops a REPL.
+  (let [overview (main/run nil [])]
+    (is (= 0 (:exit overview)))
+    (is (= overview (main/run nil ["--help"]) (main/run nil ["-h"]) (main/run nil ["help"])))
+    (doseq [[command arguments] {"check" " [--timeout SECONDS]"
+                                 "test" " [--timeout SECONDS]"
+                                 "test-gaps" " NAMESPACE"
+                                 "start" "" "status" "" "stop" "" "restart" ""}]
+      (testing command
+        (is (str/includes? (:text overview) (str "  " command " ")))
+        (let [{:keys [text exit] :as result} (main/run nil [command "--help"])]
+          (is (= 0 exit))
+          (is (= result (main/run nil [command "-h"]) (main/run nil ["help" command])))
+          (is (= (str "Usage: cljdev " command arguments) (first (str/split-lines text))))
+          (is (= (str/includes? arguments "--timeout") (str/includes? text "--timeout"))))))))
 
 (deftest rename-test
   ;; Tests that the injected namespaces are separate from the project's own, and that

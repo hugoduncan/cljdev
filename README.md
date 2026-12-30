@@ -46,6 +46,9 @@ Verify the task without starting a REPL:
 bb cljdev --help
 ```
 
+For help with one command, use `bb cljdev check --help`, `bb cljdev check -h`
+or `bb cljdev help check`. Replace `check` with any command name.
+
 The dependency belongs to the task, not your project's `deps.edn`. To share
 this setup without requiring a sibling checkout, [pin the task to a Git commit](skills/clojure-repl-feedback/references/install-bb-task.md).
 

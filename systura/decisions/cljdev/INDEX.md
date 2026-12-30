@@ -41,6 +41,7 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D26 Select the Runtime in cljdev.edn](decisions/CLJDEV-D26-select-the-runtime-in-cljdev-edn.md)
 - [CLJDEV-D27 Exclude Directories from Git Discovery](decisions/CLJDEV-D27-exclude-directories-from-git-discovery.md)
 - [CLJDEV-D28 Restart on Startup Configuration Changes](decisions/CLJDEV-D28-restart-on-startup-configuration-changes.md)
+- [CLJDEV-D29 Show Help for One Command](decisions/CLJDEV-D29-show-help-for-one-command.md)
 
 ## Retired choices
 

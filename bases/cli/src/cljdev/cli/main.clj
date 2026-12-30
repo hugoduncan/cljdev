@@ -9,31 +9,80 @@
             [clojure.string :as str]))
 
 (def ^:private usage
-  "Usage: cljdev check [--timeout SECONDS]
-       cljdev test [--timeout SECONDS]
-       cljdev test-gaps NAMESPACE
-       cljdev start | status | stop | restart
+  "Usage: cljdev COMMAND [OPTIONS]
 
-check and test share a private cljdev REPL. status and stop never start it.
+  check      Reload changes and run the nearest tests.
+  test       Reload changes and run all tests on the REPL classpath.
+  test-gaps  List public functions without a direct test in a namespace.
+  start      Start or reuse the project's private cljdev REPL.
+  status     Show the REPL state.
+  stop       Stop the REPL.
+  restart    Start a fresh REPL.
 
-test-gaps lists public functions without a direct test. Requires clj-kondo.
-No REPL or test run. Exits 0 even if there are gaps, 3 on error.
+Use cljdev COMMAND --help or cljdev help COMMAND for details.")
 
-check reloads changed code in the project REPL (starting one if necessary).
-Runs the nearest tests for each changed var using clj-kondo, or the affected
-namespaces' tests when analysis is unavailable or inconclusive.
+(defn- test-help
+  [command description success]
+  (str "Usage: cljdev " command " [--timeout SECONDS]\n\n"
+       description "\n\n"
+       "  --timeout SECONDS   Time limit in positive whole seconds (default: 20).
+                      Use a shorter limit than the tool that runs cljdev.
 
-test reloads changes and runs all clojure.test tests on the project REPL's
-classpath, even when nothing changed. It starts the REPL if necessary.
+Exit codes:
+  0  " success "
+  1  A file was unreadable, a load or test failed, or time ran out.
+  2  No tests ran.
+  3  The command could not run."))
 
-  --timeout SECONDS   time limit, 20 by default. Keep it shorter than the
-                      timeout of the tool that runs this command.
+(def ^:private command-help
+  {"check"
+   (test-help "check"
+              "Reload changes in the private cljdev REPL. Start it if necessary.
+Use clj-kondo to find the nearest tests for each changed var. If analysis
+is unavailable or inconclusive, run tests in the affected namespaces."
+              "Tests passed or nothing changed.")
 
-check and test exit codes:
-  0  passed, or nothing changed
-  1  a file is unreadable, a load failed, a test failed, or time ran out
-  2  no tests ran
-  3  the check could not run")
+   "test"
+   (test-help "test"
+              "Reload changes and run all clojure.test tests on the private cljdev REPL's
+classpath, even if nothing changed. Start the REPL if necessary."
+              "Tests passed.")
+
+   "test-gaps"
+   "Usage: cljdev test-gaps NAMESPACE
+
+List public functions without a direct test in NAMESPACE (for example, app.core).
+A call through one helper in the test namespace counts as a direct test.
+Requires clj-kondo. Does not start a REPL or run tests.
+
+Exit codes:
+  0  Scan completed, even if there are gaps.
+  3  The scan could not run."
+
+   "start"
+   "Usage: cljdev start
+
+Start the project's private cljdev REPL. Reuse a running REPL unless its
+startup settings changed."
+
+   "status"
+   "Usage: cljdev status
+
+Show whether the private cljdev REPL is stopped, starting or running.
+Show the runtime, PID and log path if available. Never start a REPL."
+
+   "stop"
+   "Usage: cljdev stop
+
+Stop the project's private cljdev REPL if it is running.
+Leave the developer's REPL alone."
+
+   "restart"
+   "Usage: cljdev restart
+
+Discard any existing private cljdev REPL and start a fresh one for this project."})
+
+(def ^:private help-args #{"--help" "-h" "help"})
 
 (defn parse-args
   "Returns a command with its options for args, or {:error message}."
@@ -42,7 +91,11 @@ check and test exit codes:
         [option seconds & more] options
         timeout (some-> seconds parse-long)]
     (cond
-      (or (empty? args) (some #{"--help" "-h" "help"} args)) {:command :help}
+      (or (empty? args) (some help-args args))
+      (let [topic (if (help-args command) option command)]
+        (cond-> {:command :help}
+          topic (assoc :topic topic)))
+
       (= "test-gaps" command)
       (if (and (= 1 (count options)) (not (str/blank? option))
                (not (re-find #"^-|[\s/:]" option)))
@@ -110,10 +163,10 @@ check and test exit codes:
 (defn run
   "Runs a command from dir, returning the text and exit code."
   [dir args]
-  (let [{:keys [command timeout-ms error] sym :namespace} (parse-args args)]
+  (let [{:keys [command timeout-ms error topic] sym :namespace} (parse-args args)]
     (try
       (case command
-        :help {:text usage :exit 0}
+        :help {:text (get command-help topic usage) :exit 0}
         :test-gaps {:text (gaps/render (gaps/report (project/source-paths dir) sym)) :exit 0}
         (:start :stop :status :restart) (run-in-repl dir {:command command :timeout-ms timeout-ms})
         :check (check dir timeout-ms)
