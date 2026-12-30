@@ -30,6 +30,8 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D14 Select the Nearest Tests for Each Changed Var](decisions/CLJDEV-D14-select-the-nearest-tests-for-each-changed-var.md)
 - [CLJDEV-D15 Separate the Dependency Graph from Test Selection](decisions/CLJDEV-D15-separate-the-dependency-graph-from-test-selection.md)
 - [CLJDEV-D16 Adopt Shared clj-kondo Standards](decisions/CLJDEV-D16-adopt-shared-clj-kondo-standards.md)
+- [CLJDEV-D17 Reuse the Project REPL for Fast Test Runs](decisions/CLJDEV-D17-reuse-the-project-repl-for-fast-test-runs.md)
+- [CLJDEV-D18 Enforce the Outer Loop with Pre-commit Checks](decisions/CLJDEV-D18-enforce-the-outer-loop-with-pre-commit-checks.md)
 
 ## Retired choices
 

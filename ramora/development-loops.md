@@ -21,9 +21,12 @@ a large part of the
 
 ## Inner loop
 
-The agent edits files, then runs a check. The check loads the changed code and its
-dependents, and runs the nearest tests for each changed var. If it cannot trace a
-change, it runs the affected namespaces' tests instead
+The agent edits files, then runs a check. Checks reuse the project REPL to avoid
+starting the JVM after each edit
+([CLJDEV-D17](../systura/decisions/cljdev/decisions/CLJDEV-D17-reuse-the-project-repl-for-fast-test-runs.md)).
+The check loads the changed code and its dependents, then runs the nearest tests
+for each changed var. If it cannot trace a change, it runs the affected namespaces'
+tests instead
 ([CLJDEV-D14](../systura/decisions/cljdev/decisions/CLJDEV-D14-select-the-nearest-tests-for-each-changed-var.md)).
 
 The files on disk are authoritative
@@ -64,10 +67,12 @@ because only the agent knows whether the task is finished.
 
 ## Outer loop
 
-The outer loop runs these stages, and stops at the first failure:
+Pre-commit checks must block a commit if the outer loop fails
+([CLJDEV-D18](../systura/decisions/cljdev/decisions/CLJDEV-D18-enforce-the-outer-loop-with-pre-commit-checks.md)).
+The agent can also run the loop before attempting a commit. It stops at the first failure:
 
 1. An inner check, so that a simple failure is found early
-2. Format, lint, and any other checks that the commit hooks run, with automatic fixes
+2. Format, lint and other file checks, with automatic fixes
 3. All the tests, in a fresh process
 
 A small task can then need only an edit and one outer run.

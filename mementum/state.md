@@ -8,3 +8,7 @@ load order: the target project does not have cljdev on its classpath.
 `bb code-lint` loads the shared rules from `.clj-kondo/clj-standards/config.edn`.
 Keep benchmark exceptions in `.clj-kondo/config.edn`, not in the shared copy.
 See [CLJDEV-D16](../systura/decisions/cljdev/decisions/CLJDEV-D16-adopt-shared-clj-kondo-standards.md).
+
+The [development loops](../ramora/development-loops.md) reuse the project REPL for
+inner checks (CLJDEV-D17). Pre-commit enforcement of the outer loop (CLJDEV-D18)
+is still pending: the hooks do not run the full test suite.
