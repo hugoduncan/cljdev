@@ -22,7 +22,7 @@
             [clojure.string :as str]))
 
 (defn- select
-  "Returns what the changes affect:
+  "Returns the reload and test plan for the changes.
      :changed      the namespaces that changed
      :syms         the namespaces to load
      :tests        those of them that can have tests, in the sequence to run them
@@ -57,11 +57,10 @@
 
 (defn- compiler-data
   [throwable]
-  (->> (iterate ex-cause throwable)
-       (take-while some?)
-       (map ex-data)
-       (filter :clojure.error/line)
-       first))
+  (some (fn [cause]
+          (let [data (ex-data cause)]
+            (when (:clojure.error/line data) data)))
+        (take-while some? (iterate ex-cause throwable))))
 
 (defn- load-failure
   [files tests {:keys [failed exception]}]
@@ -78,18 +77,18 @@
 
 (defn- failed-tests
   [failures]
-  (reduce (fn [pending {:keys [test]}]
-            (if-let [n (namespace test)]
+  (reduce (fn [pending {test-name :test}]
+            (if-let [n (namespace test-name)]
               (update pending (symbol n)
-                      #(if (= :failed %) % (conj (or % #{}) (symbol (name test)))))
-              (assoc pending test :failed)))
+                      #(if (= :failed %) % (conj (or % #{}) (symbol (name test-name)))))
+              (assoc pending test-name :failed)))
           {} failures))
 
 (defn- add-paths
   "Adds to each failure the path of the file that defines its test."
   [namespaces failures]
-  (mapv (fn [{:keys [test] :as failure}]
-          (let [sym (symbol (or (namespace test) (name test)))]
+  (mapv (fn [{test-name :test :as failure}]
+          (let [sym (symbol (or (namespace test-name) (name test-name)))]
             (assoc failure :path (first (get-in namespaces [sym :paths])))))
         failures))
 
@@ -141,7 +140,7 @@
 
 (defn- run-check!
   "Does one check on the current thread. Does not change state."
-  [progress {before :files :keys [pending last]} {:keys [dirs git-changed]}]
+  [progress {before :files previous :last :keys [pending]} {:keys [dirs git-changed]}]
   (let [first? (nil? before)
         files  (source/scan before dirs)
         paths  (if (and first? git-changed)
@@ -154,7 +153,7 @@
         (when first?
           (reload/init! dirs))
         (if (and (empty? paths) (empty? pending))
-          {:result :unchanged :last last :files files}
+          {:result :unchanged :last previous :files files}
           (let [baseline (if (and first? git-changed) (source/committed-files paths) before)
                 plan (select baseline files paths pending)
                 _ (swap! progress assoc :phase :select :files files :selected (:tests plan))
@@ -172,13 +171,13 @@
            :last (select-keys outcome [:result :tests :test-namespaces :selection]))))
 
 (defn- cancelled-state
-  "Returns the state after a check that was cancelled. Its tests must run again, except
-   for those of namespaces that finished without a failure."
+  "Returns the state after a cancelled check.
+   Rerun tests except in namespaces that finished without a failure."
   [state {:keys [files selected finished failures]}]
   (cond-> state
     files (assoc :files files
                  :pending (merge (failed-tests failures)
-                                 (zipmap (remove finished selected) (repeat :waiting))))))
+                                 (zipmap (into [] (remove finished) selected) (repeat :waiting))))))
 
 (defn- checker-namespace?
   [sym]
@@ -235,8 +234,8 @@
                   (seq (source/changed-paths files (source/scan files dirs)))))))
 
 (defn- cancel!
-  "Makes the running check end after its current test namespace. Returns nil when it
-   ended, or where it is when it did not end in wait-ms."
+  "Stops the running check after its current test namespace.
+   Returns nil if it ended, or its progress if it did not end in wait-ms."
   [state wait-ms]
   (let [{:keys [progress outcome] :as running} (:running @state)]
     (swap! progress assoc :cancelled? true)
@@ -246,8 +245,8 @@
       (assoc (where running) :result :stuck))))
 
 (defn check!
-  "Checks the project once and returns the result, a map of plain data with :result
-   and the details of that result.
+  "Checks the project once.
+   Returns a map of plain data with :result and the details of that result.
 
    Options:
      :dirs          the directories of the source and test files

@@ -1,6 +1,5 @@
 (ns cljdev.checker.source
-  "The Clojure files of a project, the namespaces that they define, and which
-   namespaces depend on which.
+  "Project source files, the namespaces they define and their dependencies.
 
    A scan is a map from the canonical path of a file to a map:
      :content      the source for comparison with the next edit
@@ -96,25 +95,25 @@
 
 (defn namespaces
   "Returns a map from each namespace of the scan to {:requires :meta :paths}."
-  [scan]
-  (reduce (fn [result [path sym {:keys [requires meta]}]]
+  [files]
+  (reduce (fn [result [path sym {:keys [requires] ns-meta :meta}]]
             (-> result
                 (update-in [sym :requires] (fnil into #{}) requires)
-                (update-in [sym :meta] merge meta)
+                (update-in [sym :meta] merge ns-meta)
                 (update-in [sym :paths] (fnil conj #{}) path)))
           {}
-          (for [[path file] scan
+          (for [[path file] files
                 [sym info]  (:namespaces file)]
             [path sym info])))
 
 (defn defined-in
   "Returns the set of the namespaces that the files at paths define."
-  [scan paths]
-  (into #{} (mapcat #(keys (get-in scan [% :namespaces]))) paths))
+  [files paths]
+  (into #{} (mapcat #(keys (get-in files [% :namespaces]))) paths))
 
 (defn path-of-source
   "Returns the path in the scan of a source that the compiler names, such as a/b.clj."
-  [scan source]
+  [files source]
   (when source
-    (first (filter #(or (= % source) (str/ends-with? % (str "/" source)))
-                   (keys scan)))))
+    (some #(when (or (= % source) (str/ends-with? % (str "/" source))) %)
+          (keys files))))

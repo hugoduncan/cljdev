@@ -66,8 +66,8 @@ Exit codes:
                                   ;; We can restart this REPL, so do not wait long.
                                   ours? (assoc :cancel-ms 2000)))]
       (update result :warnings concat
-              (keep identity [(stale-classpath connection)
-                              (outside-classpath connection result)])))
+              (into [] (keep identity) [(stale-classpath connection)
+                                        (outside-classpath connection result)])))
     (finally
       (nrepl/close connection))))
 

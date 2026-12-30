@@ -54,7 +54,7 @@
       (is (= 1 (render/exit-code result)))))
   (testing "many failures are cut"
     (let [text (render/render "/p" {:result :tests-failed :tests 90 :test-namespaces 1
-                                    :failures (map failure (range 90))})]
+                                    :failures (mapv failure (range 90))})]
       (is (< (count text) 5000))
       (is (re-find #"and 83 more failures in a.b-test/t7, " text))))
   (testing "no tests is not a pass"

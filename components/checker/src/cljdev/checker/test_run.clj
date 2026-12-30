@@ -50,8 +50,8 @@
                                                           actual))))
 
 (defn- library-failure
-  "Lets the report method of a test library handle event. Returns a failure when the
-   method counted one."
+  "Lets the report method of a test library handle event.
+   Returns a failure when the method counted one."
   [sym event]
   (let [out    (StringWriter.)
         failed #(+ (:fail @test/*report-counters* 0)
@@ -93,8 +93,9 @@
         (some-> (library-failure sym event) add!)))))
 
 (defn run-namespace!
-  "Runs tests in sym and records the results in progress. When only is a set of
-   test names, run those vars unless the namespace has its own test hook."
+  "Runs tests in sym and records the results in progress.
+   When only is a set of test names, run those vars unless the namespace has
+   its own test hook."
   [progress project-namespace? sym only]
   (let [out    (StringWriter.)
         report (reporter progress sym project-namespace? out)]

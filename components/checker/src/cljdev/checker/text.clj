@@ -50,10 +50,12 @@
   "Returns descriptions of the frames of stack that are in the project namespaces.
    Returns the first frames when none are."
   [project-namespace? stack]
-  (let [in-project (filter (comp project-namespace? frame-namespace) stack)]
-    (into []
-          (comp (map describe-frame) (distinct) (take 8))
-          (if (seq in-project) in-project (take 5 stack)))))
+  (let [describe (comp (map describe-frame) (distinct) (take 8))
+        in-project (filter (comp project-namespace? frame-namespace))
+        frames (into [] (comp in-project describe) stack)]
+    (if (seq frames)
+      frames
+      (into [] (comp (take 5) describe) stack))))
 
 (defn line-in-namespace
   "Returns the line at which the code of the namespace sym led to throwable, or nil."

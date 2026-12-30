@@ -21,8 +21,8 @@
   (some-> (git dir "rev-parse" "--show-toplevel") str/trim io/file .getCanonicalFile))
 
 (defn git-changed
-  "Returns the canonical paths of the files that differ from the last commit, and of the
-   new files. Returns nil when Git cannot say."
+  "Returns canonical paths of changed and new files since the last commit.
+   Returns nil when Git cannot say."
   [dir]
   (when-let [root (git-root dir)]
     (let [changed (git root "diff" "--no-renames" "--name-only" "-z" "HEAD")
@@ -37,17 +37,17 @@
   "Returns dir and its parents, up to the root of the Git repository."
   [dir]
   (let [root    (git-root dir)
-        parents (take-while some? (iterate #(.getParentFile ^File %)
+        path-up (take-while some? (iterate #(.getParentFile ^File %)
                                            (.getCanonicalFile (io/file dir))))
-        inside  (take-while #(not= root %) parents)]
+        inside  (take-while #(not= root %) path-up)]
     (if root
       (concat inside [root])
-      parents)))
+      path-up)))
 
 (defn root
   "Returns the directory in which to start a REPL: the outermost one with a deps.edn."
   [dir]
-  (last (filter #(.exists (io/file % "deps.edn")) (directories dir))))
+  (last (filterv #(.exists (io/file % "deps.edn")) (directories dir))))
 
 (defn- describe
   "Returns what the REPL process says about itself."
@@ -62,9 +62,9 @@
           edn/read-string))
 
 (defn- connect-in
-  "Returns a connection to the REPL whose port file is in dir, with its :dir, its
-   :started time, and :ours? when cljdev started it. Returns nil when there is none, or when the port now belongs to the
-   REPL of another project."
+  "Connects to the REPL whose port file is in dir.
+   The connection includes :dir, :started and :ours? (whether cljdev started it).
+   Returns nil if there is no REPL or the port belongs to another project."
   [dir]
   (let [port-file (io/file dir ".nrepl-port")]
     (when (.exists port-file)
@@ -84,13 +84,13 @@
 
 (defn- aliases
   "Returns those of the usual development aliases that the project defines."
-  [root]
+  [project-dir]
   (let [defined (:aliases (edn/read-string {:default tagged-literal}
-                                           (slurp (io/file root "deps.edn"))))]
-    (filter #(contains? defined %) [:dev :test])))
+                                           (slurp (io/file project-dir "deps.edn"))))]
+    (filterv #(contains? defined %) [:dev :test])))
 
 (defn- repl-command
-  [root]
+  [project-dir]
   ;; The main options of the last alias win, so a :test alias with its own cannot
   ;; replace those that start nREPL.
   ["clojure" "-Sdeps"
@@ -98,7 +98,7 @@
                       {:extra-deps {'nrepl/nrepl {:mvn/version nrepl-version}}
                        :jvm-opts   ["-Dcljdev.repl=true"]
                        :main-opts  ["-m" "nrepl.cmdline"]}}})
-   (str "-M" (str/join (concat (aliases root) [:cljdev/nrepl])))])
+   (str "-M" (str/join (concat (aliases project-dir) [:cljdev/nrepl])))])
 
 (defn- start-detached
   "Starts command in dir, so that it continues to run after this process ends."
@@ -111,15 +111,15 @@
     (.waitFor (.start builder))))
 
 (defn start
-  "Starts a REPL in root and waits for it, until deadline-ms. Returns a map with either
-   the :connection or the :log of a REPL that did not answer."
-  [root deadline-ms]
+  "Starts a REPL in project-dir and waits until deadline-ms.
+   Returns a map with :connection or, if the REPL did not answer, :log."
+  [project-dir deadline-ms]
   (let [log (File/createTempFile "cljdev-repl" ".log")]
     ;; The port file of a REPL that has stopped would look like an answer.
-    (.delete (io/file root ".nrepl-port"))
-    (start-detached root log (repl-command root))
+    (.delete (io/file project-dir ".nrepl-port"))
+    (start-detached project-dir log (repl-command project-dir))
     (loop []
-      (if-let [connection (connect-in root)]
+      (if-let [connection (connect-in project-dir)]
         {:connection connection}
         (if (< (System/currentTimeMillis) deadline-ms)
           (do (Thread/sleep 100)
@@ -141,11 +141,11 @@
 
 (defn tests-outside
   "Returns the canonical paths of the test files of the project that are not in dirs."
-  [root dirs]
-  (let [prefixes (map #(str (.getCanonicalPath (io/file root %)) File/separator) dirs)
-        files    (git root "ls-files" "--cached" "--others" "--exclude-standard" "-z")]
+  [project-dir dirs]
+  (let [prefixes (mapv #(str (.getCanonicalPath (io/file project-dir %)) File/separator) dirs)
+        files    (git project-dir "ls-files" "--cached" "--others" "--exclude-standard" "-z")]
     (into []
           (comp (filter test-file?)
-                (map #(.getCanonicalPath (io/file root %)))
+                (map #(.getCanonicalPath (io/file project-dir %)))
                 (remove (fn [path] (some #(str/starts-with? path %) prefixes))))
           (str/split (or files "") #"\u0000"))))

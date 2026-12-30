@@ -35,8 +35,9 @@
           ["value" "out" "err"]))
 
 (defn request
-  "Sends message, a map with string keys, and returns its complete result: a map with a
-   :status set, and with the strings :value, :out and :err when the server sent them.
+  "Sends message, a map with string keys, and returns the complete result.
+   The result contains a :status set and the strings :value, :out and :err
+   when the server sent them.
    Throws SocketTimeoutException when the server sends nothing for timeout-ms."
   [{:keys [^Socket socket in ^BufferedOutputStream out]} timeout-ms message]
   (.setSoTimeout socket (int timeout-ms))

@@ -30,20 +30,20 @@
   (dosync (alter @#'clojure.core/*loaded-libs* disj sym)))
 
 (defn- with-project
-  "Calls f with the directory of a project that contains files, and with a function that
-   checks it. Removes the project's namespaces afterwards."
+  "Calls f with a temporary project directory and a function that checks it.
+   Writes files before the call and removes the project's namespaces afterwards."
   [files f]
   (let [dir     (.getCanonicalPath
                  (.toFile (Files/createTempDirectory "cljdev" (into-array FileAttribute []))))
         state   (atom {})
-        before  (set (map ns-name (all-ns)))
+        before  (into #{} (map ns-name) (all-ns))
         check!  (fn [& {:as options}]
                   (core/check! state (merge {:dirs [dir] :timeout-ms 10000} options)))]
     (write! dir files)
     (try
       (f dir check!)
       (finally
-        (run! unload! (remove before (map ns-name (all-ns))))
+        (run! unload! (eduction (map ns-name) (remove before) (all-ns)))
         (delete-tree! dir)))))
 
 (def ^:private project
@@ -156,7 +156,7 @@
       (testing "in a new file that nothing has loaded"
         (write! dir {"tmp/b.clj" (project "tmp/b.clj")
                      "tmp/d_test.clj" "(ns tmp.d-test))"})
-        (is (= [(path-in dir "tmp/d_test.clj")] (map :path (:errors (check!)))))))))
+        (is (= [(path-in dir "tmp/d_test.clj")] (mapv :path (:errors (check!)))))))))
 
 (deftest load-failure-test
   ;; Tests that a load failure names its place, and that the blocked tests run later.

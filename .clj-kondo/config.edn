@@ -1,1 +1,16 @@
-{}
+{:config-paths ["clj-standards"]
+ ;; Recorded tasks and fixtures must not change. See benchmarks/README.md.
+ :ns-groups [{:name invoice-check
+              :filename-pattern "(?:^|.*/)benchmarks/fix-failing-test/check\\.clj$"}]
+ :config-in-ns
+ {cljdev.benchmark-inventory.core
+  {:linters {:missing-docstring {:level :off}}}
+  cljdev.benchmark-invoice.allocation
+  {:linters {:shadowed-var {:exclude [key]}}}
+  cljdev.benchmark-invoice.promotion
+  {:linters {:shadowed-var {:exclude [type]}}}
+  cljdev.benchmark-invoice.pricing
+  {:linters {:discouraged-var {clojure.core/filter {:level :off}}}}
+  invoice-check
+  {:linters {:discouraged-var {clojure.core/map  {:level :off}
+                               clojure.core/take {:level :off}}}}}}

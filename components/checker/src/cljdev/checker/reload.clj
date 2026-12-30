@@ -43,7 +43,7 @@
 
 (defn- names-pattern
   [syms]
-  (re-pattern (str/join "|" (map #(Pattern/quote (str %)) syms))))
+  (re-pattern (str/join "|" (mapv #(Pattern/quote (str %)) syms))))
 
 (defn- reload-steps
   "Runs clj-reload once for each value of :only, until one fails."
@@ -69,12 +69,14 @@
   "Returns the syms that still have the state from before the reload."
   [syms loaded-before {:keys [loaded]}]
   (let [loaded-now (loaded-libs)]
-    (remove #(or (loaded %)
-                 (and (loaded-now %) (not (loaded-before %))))
-            syms)))
+    (into []
+          (remove #(or (loaded %)
+                       (and (loaded-now %) (not (loaded-before %)))))
+          syms)))
 
 (defn reload!
-  "Loads the syms and reloads what changed. Returns a map:
+  "Loads the syms and reloads what changed.
+   Returns a map:
      :loaded      the set of namespaces that were loaded
      :failed      the namespace that did not load, if any
      :exception   why it did not load

@@ -5,15 +5,15 @@
             [clojure.set :as set]))
 
 (defn- add-definition
-  [index {:keys [filename ns name] :as definition}]
-  (assoc-in index [filename :definitions (symbol (str ns) (str name))]
+  [index {:keys [filename] ns-sym :ns var-name :name :as definition}]
+  (assoc-in index [filename :definitions (symbol (str ns-sym) (str var-name))]
             (select-keys definition [:defined-by :filename :row :col])))
 
 (defn- add-reference
-  [index {:keys [filename from from-var to name]}]
+  [index {:keys [filename from from-var to] var-name :name}]
   (if (and from-var (symbol? to) (not= to 'clojure.core))
     (update-in index [filename :dependencies (symbol (str from) (str from-var))]
-               (fnil conj #{}) (symbol (str to) (str name)))
+               (fnil conj #{}) (symbol (str to) (str var-name)))
     index))
 
 (defn- analyze

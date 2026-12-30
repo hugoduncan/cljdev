@@ -29,6 +29,7 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D13 Reload with clj-reload and Verify the Result](decisions/CLJDEV-D13-reload-with-clj-reload-and-verify-the-result.md)
 - [CLJDEV-D14 Select the Nearest Tests for Each Changed Var](decisions/CLJDEV-D14-select-the-nearest-tests-for-each-changed-var.md)
 - [CLJDEV-D15 Separate the Dependency Graph from Test Selection](decisions/CLJDEV-D15-separate-the-dependency-graph-from-test-selection.md)
+- [CLJDEV-D16 Adopt Shared clj-kondo Standards](decisions/CLJDEV-D16-adopt-shared-clj-kondo-standards.md)
 
 ## Retired choices
 

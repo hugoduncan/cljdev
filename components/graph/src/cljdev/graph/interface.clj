@@ -1,6 +1,7 @@
 (ns cljdev.graph.interface
-  "Immutable dependency graphs. Var nodes are qualified symbols. An edge from
-   a to b means that a refers to b, not necessarily that it calls b at runtime."
+  "Immutable dependency graphs.
+   Var nodes are qualified symbols. An edge from a to b means that a refers
+   to b, not necessarily that it calls b at runtime."
   (:require [cljdev.graph.analysis :as analysis]
             [clojure.java.io :as io]))
 
@@ -78,8 +79,8 @@
                  {}))
 
 (defn nearest
-  "Returns all matches of pred at the first matching distance from roots,
-   or #{} if none match. Direction is :callers or :dependencies."
+  "Returns all matches of pred at the first matching distance from roots.
+   Returns #{} if none match. Direction is :callers or :dependencies."
   [graph direction roots pred]
   (reduce-layers graph direction roots
                  (fn [found layer _]

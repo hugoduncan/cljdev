@@ -1,6 +1,6 @@
 (ns cljdev.checker.selection
-  "Select individual tests by reverse var references. Analysis is optional: a missing
-   path to a test is not evidence that no tests are relevant."
+  "Select individual tests by reverse var references.
+   A missing path to a test is not evidence that no tests are relevant."
   (:require [clj-reload.util :as reader]
             [cljdev.graph.interface :as graph]
             [clojure.string :as str]))
@@ -54,7 +54,7 @@
   ;; A set names individual tests. :waiting and :failed require a whole namespace
   ;; (e.g. a load failure or a fixture that threw outside a test).
   (let [retry (into {} (filter (comp set? val)) pending)
-        whole (remove retry (keys pending))
+        whole (into [] (remove retry) (keys pending))
         only (apply dissoc (merge-with into chosen retry) whole)]
     (assoc plan :selection (if (seq only) :vars :namespaces)
            :only only
@@ -65,16 +65,17 @@
   (let [index (graph/from-files indexed)
         hits (mapv #(nearest-tests index %) roots)]
     (when (every? seq hits)
-      (let [chosen (reduce (fn [m test]
-                             (update m (symbol (namespace test)) (fnil conj #{})
-                                     (symbol (name test))))
+      (let [chosen (reduce (fn [m test-name]
+                             (update m (symbol (namespace test-name)) (fnil conj #{})
+                                     (symbol (name test-name))))
                            {} (into #{} cat hits))]
         (when (every? (set tests) (keys chosen))
           (quick-plan plan chosen pending))))))
 
 (defn narrow
-  "Returns [indexed-files selection]. Narrow tests, never the reload set. If any
-   changed form cannot be traced, keep all affected namespace tests."
+  "Returns [indexed-files selection].
+   Narrow tests, never the reload set. If any changed form cannot be traced,
+   keep all affected namespace tests."
   [before files paths pending {:keys [namespaces tests syms] :as plan}]
   (let [broad (assoc plan :selection :namespaces)
         fallback [files broad]]
