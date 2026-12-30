@@ -1,0 +1,82 @@
+# cljdev
+
+`bb cljdev check` answers a question after each Clojure edit: did the tests
+closest to the change pass? It reloads saved changes in a persistent project
+REPL, runs selected `clojure.test` tests and reports failures with source
+locations. The goal is to help coding agents spend fewer tokens per task by
+getting the feedback they need in one command.
+
+**Status:** Experimental. You can use it for day-to-day edits, but static
+analysis can miss dynamic calls and the REPL can retain state between checks.
+Run the full test suite in a fresh process before committing.
+
+## Installation
+
+Use a Git project with `deps.edn`, Clojure 1.11 or later, the Clojure CLI and
+[Babashka](https://babashka.org/) (`bb`). With `clj-kondo` on the REPL's `PATH`,
+cljdev follows references from each changed var to the nearest tests. Otherwise
+it runs the tests in affected namespaces.
+
+Run the examples from **your project's root** with this repository checked out
+at `../cljdev`. Adjust both paths if your checkout is elsewhere.
+
+### Install the Babashka task
+
+Create `bb.edn` with the following contents. If you already have a `:tasks` map,
+add just the `cljdev` entry to it.
+
+```clojure
+{:tasks
+ {cljdev
+  {:extra-deps {cljdev/cljdev {:local/root "../cljdev/projects/cljdev"}}
+   :task cljdev.cli.main/-main}}}
+```
+
+Verify the task without starting a REPL:
+
+```sh
+bb cljdev --help
+```
+
+The dependency belongs to the task, not your project's `deps.edn`. To share
+this setup without requiring a sibling checkout, [pin the task to a Git commit](skills/clojure-repl-feedback/references/install-bb-task.md).
+
+### Install the agent skill
+
+The optional [clojure-repl-feedback skill](skills/clojure-repl-feedback/SKILL.md)
+tells an agent when to run the task and how to act on the result. For ψ, copy
+the entire skill directory, including its references:
+
+```sh
+mkdir -p .psi/skills
+cp -R ../cljdev/skills/clojure-repl-feedback .psi/skills/
+```
+
+For another agent, use its project skills directory instead. You can run the
+task yourself without installing the skill.
+
+## Check an edit
+
+Save a change to a function or test, then run:
+
+```sh
+bb cljdev check
+```
+
+cljdev connects to the project's nREPL via `.nrepl-port` or starts one using
+whichever of `:dev` and `:test` your project defines. Make sure the REPL's
+classpath includes your tests. The first check looks for changes against Git
+`HEAD`. Later checks compare files with the previous scan and retry failed tests.
+
+- **`FAILED`**: fix the reported failure, save and run the command again.
+- **`NOTHING CHANGED`** or **`NO TESTS REACHED`**: no test verified the edit in
+  this run. [Run a focused test](skills/clojure-repl-feedback/references/focused-checks-and-fallback.md) or add one.
+- **`TIMED OUT`**: the check continues in the REPL. Run the command again to wait.
+
+See [how a check works](ramora/inner-loop-design.md) for test selection, exit
+codes and limitations.
+
+## AI use
+
+AI assistants helped write the code and documentation. Review generated changes
+and verify that the tests exercise the behaviour you intended.
