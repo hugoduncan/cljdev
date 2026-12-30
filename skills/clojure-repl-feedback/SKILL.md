@@ -13,6 +13,8 @@ description: Use cljdev check when implementing, debugging, or refactoring Cloju
 
 `NOTHING CHANGED` and `NO TESTS REACHED` don't verify the change. Run or add a focused test. For `TIMED OUT`, rerun the command to wait.
 
+Run `bb cljdev test-gaps NAMESPACE` to find public functions without a direct test.
+
 If `cljdev` is unavailable or you need to run a specific test, see [Focused checks and fallback](references/focused-checks-and-fallback.md).
 
 Only for setup: [Install cljdev as a project-local bb task](references/install-bb-task.md).
