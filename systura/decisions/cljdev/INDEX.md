@@ -33,15 +33,16 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D17 Reuse the Project REPL for Fast Test Runs](decisions/CLJDEV-D17-reuse-the-project-repl-for-fast-test-runs.md)
 - [CLJDEV-D18 Enforce the Outer Loop with Pre-commit Checks](decisions/CLJDEV-D18-enforce-the-outer-loop-with-pre-commit-checks.md)
 - [CLJDEV-D19 Count Direct Calls Through a Test Helper](decisions/CLJDEV-D19-count-direct-calls-through-a-test-helper.md)
-- [CLJDEV-D20 Use Babashka for bb-only Projects](decisions/CLJDEV-D20-use-babashka-for-bb-only-projects.md)
 - [CLJDEV-D21 Run All Brick Tests Once](decisions/CLJDEV-D21-run-all-brick-tests-once.md)
 - [CLJDEV-D22 Run Babashka Integration Tests in Parallel](decisions/CLJDEV-D22-run-babashka-integration-tests-in-parallel.md)
 - [CLJDEV-D23 Run All Tests in the Project REPL](decisions/CLJDEV-D23-run-all-tests-in-the-project-repl.md)
 - [CLJDEV-D24 Isolate clj-kondo Analysis Writes](decisions/CLJDEV-D24-isolate-clj-kondo-analysis-writes.md)
+- [CLJDEV-D25 Manage a Private REPL per Project](decisions/CLJDEV-D25-manage-a-private-repl-per-project.md)
 
 ## Retired choices
 
 - [CLJDEV-D3 Start the Project REPL from an nrepl Alias](decisions/archived/CLJDEV-D3-start-the-project-repl-from-an-nrepl-alias.md), replaced by CLJDEV-D6
+- [CLJDEV-D20 Use Babashka for bb-only Projects](decisions/archived/CLJDEV-D20-use-babashka-for-bb-only-projects.md), replaced by CLJDEV-D25
 
 ## Open questions
 

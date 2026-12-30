@@ -1,7 +1,11 @@
 # Working state
 
-[CLJDEV-D20](../systura/decisions/cljdev/decisions/CLJDEV-D20-use-babashka-for-bb-only-projects.md)
-adds native checks for `bb.edn` projects without `deps.edn`. The same injected
+[CLJDEV-D25](../systura/decisions/cljdev/decisions/CLJDEV-D25-manage-a-private-repl-per-project.md)
+gives cljdev its own nREPL. `bb cljdev start|status|stop|restart` manages it.
+The lifecycle lock, PID, identity token and log are under `~/.cache/cljdev`,
+not in the worktree. Never use `.nrepl-port` for this process.
+
+The same injected
 checker must load on JVM Clojure and Babashka. `cljdev.cli.babashka-test`
 exercises real Babashka nREPLs, including Git changes and `:bb` conditionals.
 Its tests run in parallel. Give each test its own project and REPL

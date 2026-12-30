@@ -1,6 +1,5 @@
 (ns cljdev.cli.babashka-test
   (:require [cljdev.cli.main :as main]
-            [cljdev.cli.project :as project]
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
             [clojure.string :as str]
@@ -27,7 +26,7 @@
       (.mkdir (io/file dir "test"))
       (f dir)
       (finally
-        (some-> (project/connect dir) project/stop)
+        (is (zero? (:exit (main/run dir ["stop"]))))
         (run! io/delete-file (reverse (file-seq dir)))))))
 
 (deftest babashka-check-test
@@ -123,3 +122,30 @@
       (let [{:keys [exit text]} (main/run dir ["check" "--timeout" "5"])]
         (is (= 3 exit) text)
         (is (str/includes? text ":paths in bb.edn") text)))))
+
+(defn- command
+  [dir action]
+  (let [{:keys [exit text]} (main/run dir [action])]
+    (is (zero? exit) text)
+    text))
+
+(deftest lifecycle-test
+  ;; Lifecycle commands must not take ownership of the developer's REPL.
+  (with-project
+    (fn [dir]
+      (let [port (io/file dir ".nrepl-port")
+            run #(command dir %)]
+        (spit port "12345\n")
+        (is (str/includes? (run "status") "STOPPED"))
+        (let [starts (mapv (fn [_] (future (run "start"))) (range 2))
+              results (mapv deref starts)
+              current (run "status")]
+          (is (re-find #"RUNNING bb PID \d+" current))
+          (is (every? #(str/includes? % current) results))
+          (is (str/includes? (run "start") current))
+          (is (not= current (run "restart")))
+          (is (not= current (run "status"))))
+        (is (str/includes? (run "stop") "STOPPED"))
+        (is (str/includes? (run "stop") "STOPPED"))
+        (is (str/includes? (run "status") "STOPPED"))
+        (is (= "12345\n" (slurp port)))))))

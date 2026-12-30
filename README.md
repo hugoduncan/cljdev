@@ -70,9 +70,9 @@ Save a change to a function or test, then run:
 bb cljdev check
 ```
 
-cljdev reuses the project's nREPL via `.nrepl-port`. Otherwise it starts
-`bb nrepl-server` for Babashka or uses the project's `:dev` and `:test` aliases
-for JVM Clojure. Babashka checks `.bb`, `.clj` and `.cljc` namespaces with
+cljdev starts its own REPL in the project directory. It never uses your
+`.nrepl-port` or reloads your interactive REPL. For JVM Clojure, it uses the
+project's `:dev` and `:test` aliases when available. Babashka checks `.bb`, `.clj` and `.cljc` namespaces with
 `clojure.test`. It doesn't run tasks or standalone scripts as tests.
 
 The first check looks for changes against Git
@@ -85,6 +85,21 @@ The first check looks for changes against Git
 
 See [how a check works](ramora/inner-loop-design.md) for test selection, exit
 codes and limitations.
+
+## Manage the cljdev REPL
+
+```sh
+bb cljdev status   # Show state, runtime, PID and log path. Do not start it.
+bb cljdev start    # Start or reuse the process without running tests.
+bb cljdev restart  # Discard REPL state and start a new process.
+bb cljdev stop     # Stop only this project's cljdev process.
+```
+
+Each worktree has a separate process. `check` and `test` start it on demand.
+Use `status` after a startup timeout. Retry if it is still starting, or use
+`stop` to cancel. Stop or restart interrupts a running check. The process
+exits after an hour of inactivity. Logs and process records are under
+`~/.cache/cljdev`, not in the project.
 
 ## Run all tests in the REPL
 

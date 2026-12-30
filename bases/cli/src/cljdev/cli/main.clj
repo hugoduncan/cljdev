@@ -4,14 +4,17 @@
             [cljdev.cli.gaps :as gaps]
             [cljdev.cli.project :as project]
             [cljdev.cli.render :as render]
+            [cljdev.cli.repl :as repl]
             [cljdev.nrepl-client.interface :as nrepl]
-            [clojure.java.io :as io]
             [clojure.string :as str]))
 
 (def ^:private usage
   "Usage: cljdev check [--timeout SECONDS]
        cljdev test [--timeout SECONDS]
        cljdev test-gaps NAMESPACE
+       cljdev start | status | stop | restart
+
+check and test share a private cljdev REPL. status and stop never start it.
 
 test-gaps lists public functions without a direct test. Requires clj-kondo.
 No REPL or test run. Exits 0 even if there are gaps, 3 on error.
@@ -45,6 +48,8 @@ check and test exit codes:
                (not (re-find #"^-|[\s/:]" option)))
         {:command :test-gaps :namespace (symbol option)}
         {:error "Expected test-gaps NAMESPACE"})
+      (and (empty? options) (#{"start" "status" "stop" "restart"} command))
+      {:command (keyword command) :timeout-ms 20000}
       (not (#{"check" "test"} command)) {:error (str "Unknown command: " command)}
       (empty? options)        {:command (keyword command) :timeout-ms 20000}
       (and (= "--timeout" option) timeout (pos? timeout) (empty? more))
@@ -54,13 +59,6 @@ check and test exit codes:
 (defn- cannot-run
   [message]
   {:text message :exit 3})
-
-(defn- stale-classpath
-  "Returns a warning when the project config is newer than the REPL."
-  [{:keys [dir started bb?]}]
-  (let [config (if bb? "bb.edn" "deps.edn")]
-    (when (and started (< started (.lastModified (io/file dir config))))
-      (str config " changed after the REPL started. Restart the REPL to use the change."))))
 
 (defn- outside-classpath
   "Warns about test files outside the classpath on full runs or when no tests ran."
@@ -73,59 +71,36 @@ check and test exit codes:
              ". Start it with the aliases that add the test directories.")))))
 
 (defn- check-with
-  "Checks with the REPL of connection. Returns the result with all its warnings."
   [connection {:keys [all?] :as options}]
   (try
-    (let [{:keys [dir ours?]} connection
-          result (checker/check connection
-                                (cond-> options
-                                  (not all?) (assoc :git-changed (project/git-changed dir))
-                                  ;; We can restart this REPL, so do not wait long.
-                                  ours? (assoc :cancel-ms 2000)))]
-      (update result :warnings concat
-              (into [] (keep identity) [(stale-classpath connection)
-                                        (outside-classpath connection result)])))
+    (let [result (checker/check connection
+                                (cond-> (assoc options :cancel-ms 2000)
+                                  (not all?) (assoc :git-changed (project/git-changed (:dir connection)))))]
+      (if-let [warning (outside-classpath connection result)]
+        (update result :warnings conj warning)
+        result))
     (finally
       (nrepl/close connection))))
 
-(defn- output
-  [dir result note]
-  {:text (str note (render/render dir result))
-   :exit (render/exit-code result)})
-
-(defn- start-and-check
-  [dir root deadline-ms options note]
-  (let [{:keys [connection log]} (project/start root deadline-ms)]
-    (if connection
-      (output dir
-              (check-with connection (assoc options :timeout-ms
-                                            (max 5000 (- deadline-ms (System/currentTimeMillis)))))
-              note)
-      (cannot-run (str "The REPL did not start in time. It can still be starting, so"
-                       " try again. Its log is " log)))))
-
 (defn- run-in-repl
-  [dir {:keys [timeout-ms] :as options}]
-  (let [deadline-ms (+ (System/currentTimeMillis) timeout-ms)
-        root        (project/root dir)
-        connection  (project/connect dir)
-        result      (when connection
-                      (check-with connection options))]
+  [dir {:keys [timeout-ms command] :as options}]
+  (let [deadline (+ (System/currentTimeMillis) timeout-ms)
+        root (project/root dir)]
     (cond
-      (and (= :stuck (:result result)) (:ours? connection))
-      (do (some-> (project/connect dir) project/stop)
-          (start-and-check dir (:dir connection) deadline-ms options
-                           (str "Restarted the REPL, because " (:current result)
-                                " did not end.\n")))
-
-      result
-      (output dir result nil)
-
-      root
-      (start-and-check dir root deadline-ms options "Started a REPL.\n")
-
+      (not root) (cannot-run "No deps.edn or bb.edn found for this project.")
+      (#{:status :stop :start :restart} command)
+      (assoc (repl/manage root command (when (#{:start :restart} command) (project/startup root))
+                          deadline nil) :exit 0)
       :else
-      (cannot-run "There is no REPL, and no deps.edn or bb.edn to start one with."))))
+      (let [settings (project/startup root)]
+        (loop [stuck nil]
+          (let [{:keys [connection note token]} (repl/manage root :check settings deadline stuck)
+                remaining (max 1 (- deadline (System/currentTimeMillis)))
+                result (check-with connection (assoc options :timeout-ms remaining))]
+            (if (and (= :stuck (:result result)) (not stuck))
+              (recur token)
+              {:text (str note (render/render dir result))
+               :exit (render/exit-code result)})))))))
 
 (defn check
   "Checks the project that contains dir. Returns the :text to print and the :exit code."
@@ -140,6 +115,7 @@ check and test exit codes:
       (case command
         :help {:text usage :exit 0}
         :test-gaps {:text (gaps/render (gaps/report (project/source-paths dir) sym)) :exit 0}
+        (:start :stop :status :restart) (run-in-repl dir {:command command :timeout-ms timeout-ms})
         :check (check dir timeout-ms)
         :test (run-in-repl dir {:timeout-ms timeout-ms :all? true})
         (cannot-run (str error "\n\n" usage)))

@@ -38,8 +38,10 @@ project took 0.16 s, or 1.6 s when it also had to start the REPL.
 | **Command** | babashka | Finds the REPL, sends the checker to it, asks Git for changed files, prints the result |
 | **Checker** | The project's REPL | Finds changes, reloads, selects and runs tests, returns the result as data |
 
-The command finds the REPL with `.nrepl-port`. It confirms that the REPL process belongs
-to this project before it uses it.
+The command manages a [private REPL](../README.md#manage-the-cljdev-repl) per
+canonical project directory. It checks the launch token in the process arguments
+before stopping a PID and in the nREPL response before sending the checker.
+The user's `.nrepl-port` is not part of this protocol.
 
 The command sends the checker, the [graph component](dependency-graph.md) and
 clj-reload as source over nREPL, once for each REPL process. The project's
@@ -50,7 +52,7 @@ The command puts the namespaces that it sends below `cljdev.injected`. A project
 use clj-reload itself, and cljdev can check its own source.
 
 With no REPL, prefer `deps.edn` and the available `:dev` and `:test` aliases.
-Otherwise start `bb nrepl-server` at `bb.edn`. The injected reader enables `:bb`
+Otherwise start Babashka at `bb.edn`. The injected reader enables `:bb`
 and the reloader includes `.bb` files. Both REPLs persist across checks.
 
 ## Steps of a check

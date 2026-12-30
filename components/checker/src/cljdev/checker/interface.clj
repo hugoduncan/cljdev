@@ -13,3 +13,8 @@
    directories on the classpath."
   [options]
   (core/check! state (merge {:dirs (reload/classpath-dirs)} options)))
+
+(defn busy?
+  "Returns true while a check is still running, even after the client timed out."
+  []
+  (boolean (some-> @state :running :outcome realized? not)))
