@@ -20,4 +20,6 @@ tokens per completed task. Quality `CLJDEV-Q1` defines this and how to measure i
 This is a Polylith workspace. Use `bb tasks` to list the project tasks. Commit hooks run
 the format, lint and link checks; `bb code-format fix` repairs formatting.
 
+Use clj-dev-loop-master.
+
 Work independently.
