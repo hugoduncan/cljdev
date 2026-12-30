@@ -20,6 +20,8 @@ load order: the target project does not have cljdev on its classpath.
 `bb cljdev test-gaps NAMESPACE` implements the [direct test rule](../systura/decisions/cljdev/decisions/CLJDEV-D19-count-direct-calls-through-a-test-helper.md).
 `cljdev.cli.gaps` uses clj-kondo call sites and rewrite-clj binding positions,
 not the checker's reference edges. The command scans Git files without a REPL.
+`:exclude-paths` applies only to this scan and the outside-classpath warning
+([CLJDEV-D27](../systura/decisions/cljdev/decisions/CLJDEV-D27-exclude-directories-from-git-discovery.md)).
 
 `cljdev.graph.analysis` runs clj-kondo with a temporary copy of the nearest
 `.clj-kondo` directory, without `.cache`. `--cache false` alone still lets

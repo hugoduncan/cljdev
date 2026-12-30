@@ -173,3 +173,28 @@
         (is (= 3 (:exit (main/run dir ["check"]))))
         (is (str/includes? (run "status") "RUNNING bb"))
         (is (= "STOPPED" (run "stop")))))))
+
+(deftest discovery-exclusions-test
+  ;; Ignore fixtures in Git discovery, not similar paths or actual classpath tests.
+  (with-project
+    (fn [dir]
+      (let [config (io/file dir "cljdev.edn")
+            fixture (io/file dir "corpus/example_test.bb")
+            other (io/file dir "corpus-other/real_test.bb")]
+        (run! io/make-parents [fixture other])
+        (spit fixture "(ns broken")
+        (spit other "(ns real-test)")
+        (spit (io/file dir "src/lib.bb") "(ns lib) (defn f [] 1)")
+        (spit (io/file dir "test/lib_test.bb")
+              "(ns lib-test (:require [clojure.test :refer [deftest is]] [lib :as lib]))
+               (deftest example (is (= 1 (lib/f))))")
+        (spit config "{:exclude-paths [\"corpus/\" \"test\"]}")
+        (let [text (command dir "test")]
+          (is (str/includes? text "PASSED 1 test") text)
+          (is (str/includes? text "corpus-other/real_test.bb") text)
+          (is (not (str/includes? text "example_test.bb")) text))
+        (let [{:keys [exit text]} (main/run dir ["test-gaps" "lib"])]
+          (is (zero? exit) text)
+          (is (str/includes? text "0 directly tested") text))
+        (spit config "{:exclude-paths [\"../other\"]}")
+        (is (= 3 (:exit (main/run dir ["test"]))))))))

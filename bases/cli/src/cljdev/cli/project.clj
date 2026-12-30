@@ -48,14 +48,24 @@
     (some (fn [config] (some #(when (.isFile (io/file % config)) %) from-root))
           ["deps.edn" "bb.edn"])))
 
+(defn- relative-directory?
+  [path]
+  (and (string? path) (not (str/blank? path))
+       (not (.isAbsolute (io/file path)))
+       (not-any? #{".."} (str/split path #"/"))
+       (not (str/blank? (str (.normalize (.toPath (io/file path))))))))
+
 (defn- settings
   [dir]
   (let [file (io/file dir "cljdev.edn")
         config (if (.isFile file) (edn/read-string (slurp file)) {})]
-    (when-not (and (map? config) (every? #{:runtime} (keys config)))
-      (throw (ex-info "Expected a cljdev.edn map with an optional :runtime key." {})))
+    (when-not (and (map? config) (every? #{:runtime :exclude-paths} (keys config)))
+      (throw (ex-info "Expected a cljdev.edn map with only :runtime and :exclude-paths." {})))
     (when-not (#{:bb :jvm} (get config :runtime :jvm))
       (throw (ex-info "Expected :runtime :bb or :jvm in cljdev.edn." {})))
+    (let [paths (get config :exclude-paths [])]
+      (when-not (and (vector? paths) (every? relative-directory? paths))
+        (throw (ex-info "Expected project-relative directories in cljdev.edn :exclude-paths." {}))))
     config))
 
 (defn- runtime
@@ -82,6 +92,12 @@
   (let [file (io/file path)]
     (str (.getCanonicalPath (if (.isAbsolute file) file (io/file dir path))) File/separator)))
 
+(defn- discovered
+  [dir files]
+  (let [excluded (mapv #(str (.normalize (.toPath (io/file %))) "/") (:exclude-paths (settings dir)))]
+    (into [] (remove (fn [path] (some #(str/starts-with? path %) excluded)))
+          (str/split files #"\u0000"))))
+
 (defn tests-outside
   "Returns the canonical paths of the test files of the project that are not in dirs."
   [project-dir dirs bb?]
@@ -92,7 +108,7 @@
           (comp (filter #(re-find pattern %))
                 (map #(.getCanonicalPath (io/file project-dir %)))
                 (remove (fn [path] (some #(str/starts-with? path %) prefixes))))
-          (str/split (or files "") #"\u0000"))))
+          (discovered project-dir (or files "")))))
 
 (defn source-paths
   "Returns existing tracked and non-ignored untracked Clojure files under the project root."
@@ -107,4 +123,4 @@
                     (map #(io/file base %))
                     (filter #(.isFile ^File %))
                     (map #(.getCanonicalPath ^File %)))
-          (str/split files #"\u0000"))))
+          (discovered base files))))

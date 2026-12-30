@@ -63,6 +63,20 @@ cp -R ../cljdev/skills/clojure-repl-feedback .psi/skills/
 For another agent, use its project skills directory instead. You can run the
 task yourself without installing the skill.
 
+## Project settings
+
+Both keys in `cljdev.edn` are optional. For a Babashka library with example
+projects under `corpus/`, use:
+
+```clojure
+{:runtime :bb
+ :exclude-paths ["corpus"]}
+```
+
+Use project-relative directories, not patterns. `test-gaps` and warnings
+about tests outside the classpath skip these directories. Exclusions do not
+prevent `check` or `test` from running tests on the REPL classpath.
+
 ## Check an edit
 
 Save a change to a function or test, then run:
