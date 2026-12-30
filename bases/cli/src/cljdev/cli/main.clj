@@ -67,8 +67,8 @@ check and test exit codes:
     (when-let [paths (seq (project/tests-outside dir dirs bb?))]
       (str "The REPL cannot see " (count paths) " test files, such as " (first paths)
            (if bb?
-             ". Add the test directories to :paths in bb.edn and restart the REPL."
-             ". Start it with the aliases that add the test directories.")))))
+             ". Add the test directories to :paths in bb.edn."
+             ". Add the test directories to the :test or :dev alias in deps.edn.")))))
 
 (defn- check-with
   [connection {:keys [all?] :as options}]

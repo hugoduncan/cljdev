@@ -18,7 +18,7 @@
   ;; With no :paths, bb can report [""], which file-seq would treat as the repository.
   (let [dirs (filterv (complement str/blank?) (clj-reload/classpath-dirs))]
     (when (and (System/getProperty "babashka.version") (empty? dirs))
-      (throw (ex-info "Add source and test directories to :paths in bb.edn and restart the REPL." {})))
+      (throw (ex-info "Add source and test directories to :paths in bb.edn." {})))
     dirs))
 
 (defn init!

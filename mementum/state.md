@@ -4,6 +4,8 @@
 gives cljdev its own nREPL. `bb cljdev start|status|stop|restart` manages it.
 The lifecycle lock, PID, identity token and log are under `~/.cache/cljdev`,
 not in the worktree. Never use `.nrepl-port` for this process.
+`project/startup` supplies the settings for [automatic restart](../systura/decisions/cljdev/decisions/CLJDEV-D28-restart-on-startup-configuration-changes.md).
+Keep the fingerprint independent of comments, task bodies and discovery exclusions.
 
 [CLJDEV-D26](../systura/decisions/cljdev/decisions/CLJDEV-D26-select-the-runtime-in-cljdev-edn.md)
 lets a library with both manifests select `:runtime :bb` in `cljdev.edn`.

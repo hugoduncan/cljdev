@@ -87,8 +87,8 @@ bb cljdev check
 
 cljdev starts its own REPL in the project directory. It never uses your
 `.nrepl-port` or reloads your interactive REPL. For JVM Clojure, it uses the
-project's `:dev` and `:test` aliases when available. Babashka checks `.bb`, `.clj` and `.cljc` namespaces with
-`clojure.test`. It doesn't run tasks or standalone scripts as tests.
+project's `:dev` and `:test` aliases when available. Babashka checks `.bb`,
+`.clj` and `.cljc` namespaces with `clojure.test`. It doesn't run tasks or standalone scripts as tests.
 
 The first check looks for changes against Git
 `HEAD`. Later checks compare files with the previous scan and retry failed tests.
@@ -111,6 +111,10 @@ bb cljdev stop     # Stop only this project's cljdev process.
 ```
 
 Each worktree has a separate process. `check` and `test` start it on demand.
+`start`, `check` and `test` restart it if the runtime, parsed `deps.edn` (JVM)
+or classpath settings in `bb.edn` (Babashka) change. Comments do not trigger a
+restart. Use `restart` after recompiling Java or changing the environment.
+
 Use `status` after a startup timeout. Retry if it is still starting, or use
 `stop` to cancel. Stop or restart interrupts a running check. The process
 exits after an hour of inactivity. Logs and process records are under

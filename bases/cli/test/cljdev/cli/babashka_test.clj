@@ -1,5 +1,6 @@
 (ns cljdev.cli.babashka-test
   (:require [cljdev.cli.main :as main]
+            [cljdev.cli.project :as project]
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
             [clojure.string :as str]
@@ -198,3 +199,38 @@
           (is (str/includes? text "0 directly tested") text))
         (spit config "{:exclude-paths [\"../other\"]}")
         (is (= 3 (:exit (main/run dir ["test"]))))))))
+
+(deftest classpath-restart-test
+  ;; Only changes to startup inputs should discard the old scan and classpath.
+  (with-project
+    (fn [dir]
+      (let [bb (io/file dir "bb.edn")
+            run #(command dir %)
+            initial (run "start")]
+        (spit bb ";; comment\n{:paths [\"src\", \"test\"] :tasks {hello #(prn %)}}")
+        (is (= initial (run "start")))
+        (spit (io/file dir "cljdev.edn") "{:exclude-paths [\"corpus\"]}")
+        (is (= initial (run "start")))
+        (let [suite (io/file dir "extra/app_test.bb")]
+          (io/make-parents suite)
+          (spit suite "(ns app-test (:require [clojure.test :refer [deftest is]]))
+                       (deftest example (is true))"))
+        (spit bb "{:paths [\"src\" \"extra\"]}")
+        (let [text (command dir "test")]
+          (is (str/includes? text "Restarted") text)
+          (is (str/includes? text "PASSED 1 test") text))
+        (is (not= initial (run "status")))))))
+
+(deftest jvm-startup-test
+  ;; A comment in deps.edn must not invalidate the JVM process.
+  (with-project
+    (fn [dir]
+      (let [deps (io/file dir "deps.edn")
+            startup #(project/startup dir)]
+        (spit deps "{:paths [\"src\"]}")
+        (let [initial (startup)]
+          (is (= :jvm (:runtime initial)))
+          (spit deps ";; comment\n{:paths [\"src\"]}")
+          (is (= initial (startup)))
+          (spit deps "{:paths [\"test\"]}")
+          (is (not= initial (startup))))))))

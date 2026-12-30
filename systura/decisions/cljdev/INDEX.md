@@ -40,6 +40,7 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D25 Manage a Private REPL per Project](decisions/CLJDEV-D25-manage-a-private-repl-per-project.md)
 - [CLJDEV-D26 Select the Runtime in cljdev.edn](decisions/CLJDEV-D26-select-the-runtime-in-cljdev-edn.md)
 - [CLJDEV-D27 Exclude Directories from Git Discovery](decisions/CLJDEV-D27-exclude-directories-from-git-discovery.md)
+- [CLJDEV-D28 Restart on Startup Configuration Changes](decisions/CLJDEV-D28-restart-on-startup-configuration-changes.md)
 
 ## Retired choices
 

@@ -3,8 +3,12 @@
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
-            [clojure.string :as str])
-  (:import (java.io File)))
+            [clojure.string :as str]
+            [rewrite-clj.node :as node]
+            [rewrite-clj.parser :as parser])
+  (:import (java.io File)
+           (java.security MessageDigest)
+           (java.util Base64)))
 
 (defn- git
   "Returns the output of a git command in dir, or nil when it fails."
@@ -74,6 +78,28 @@
       (if (and (.isFile (io/file dir "bb.edn"))
                (not (.isFile (io/file dir "deps.edn")))) :bb :jvm)))
 
+(defn- bb-classpath
+  [file]
+  ;; Task bodies can contain arbitrary Clojure reader forms, not just EDN.
+  ;; Read only the data that configures the standalone Babashka process.
+  (let [forms #(into [] (remove node/printable-only?) (node/children %))
+        config (first (forms (parser/parse-file-all (str file))))]
+    (when-not (= :map (node/tag config))
+      (throw (ex-info "Expected a map in bb.edn." {})))
+    (into {} (keep (fn [[k v]]
+                     (let [key-name (node/sexpr k)]
+                       (when (#{:paths :deps :classpath :deps-root} key-name)
+                         [key-name (node/sexpr v)]))))
+          (partition 2 (forms config)))))
+
+(defn- fingerprint
+  [config]
+  ;; Keep credentials and other project data out of the process record.
+  (let [data (binding [*print-length* nil *print-level* nil *print-namespace-maps* false]
+               (pr-str config))]
+    (.encodeToString (Base64/getEncoder)
+                     (.digest (MessageDigest/getInstance "SHA-256") (.getBytes data "UTF-8")))))
+
 (defn startup
   "Returns the runtime and aliases for a new cljdev process."
   [dir]
@@ -83,9 +109,12 @@
     (when-not (.isFile file)
       (throw (ex-info (str "The " (name kind) " runtime requires " manifest " in " dir) {})))
     (if (= :bb kind)
-      {:runtime :bb}
+      {:runtime :bb :classpath (fingerprint (bb-classpath file))}
       (let [deps (edn/read-string {:default tagged-literal} (slurp file))]
-        {:runtime :jvm :aliases (filterv #(contains? (:aliases deps) %) [:dev :test])}))))
+        (when-not (map? deps)
+          (throw (ex-info "Expected a map in deps.edn." {})))
+        {:runtime :jvm :classpath (fingerprint deps)
+         :aliases (filterv #(contains? (:aliases deps) %) [:dev :test])}))))
 
 (defn- classpath-prefix
   [dir path]

@@ -107,8 +107,9 @@ version, so the use of its internal `parse` namespace is safe until we upgrade i
   loop finds the problems that they cause.
 - **Compiled code** that the process still holds, such as the handler of a running
   server, stays old. Use the clj-reload hooks to restart it.
-- **Java and dependency changes** need a new REPL. The check reports a change to
-  `deps.edn` or `bb.edn` that is newer than the process.
+- **Java and dependency changes** need a new REPL. The next check restarts it
+  if the runtime, parsed `deps.edn` (JVM) or classpath settings in `bb.edn`
+  (Babashka) changed. Use `bb cljdev restart` for compiled Java changes.
 - **Tests outside the classpath** cannot run. The check reports test files that it finds
   outside the classpath, because "no tests reached" would hide the cause.
 - **One process:** all the tests share it, so a test that changes shared state can make
