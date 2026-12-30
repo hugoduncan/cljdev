@@ -85,6 +85,12 @@ Use `bb cljdev test` to run all tests on the same REPL classpath, even
 without an edit. See [how a check works](ramora/inner-loop-design.md) for
 test selection rules and limitations.
 
+cljdev uses [clj-reload](https://github.com/tonsky/clj-reload) to reload code.
+It respects `:clj-reload/no-reload`, `:clj-reload/no-unload` and
+`:clj-reload/keep` metadata in your source. It also calls `before-ns-unload`
+and `after-ns-reload` hooks if you define them. cljdev uses its own copy of
+clj-reload, so options you pass to `clj-reload.core/init` do not apply to it.
+
 ## Manage the cljdev REPL
 
 `check` and `test` start the private REPL when needed. They restart it if the
