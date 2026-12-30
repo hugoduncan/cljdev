@@ -4,6 +4,8 @@
 adds native checks for `bb.edn` projects without `deps.edn`. The same injected
 checker must load on JVM Clojure and Babashka. `cljdev.cli.babashka-test`
 exercises real Babashka nREPLs, including Git changes and `:bb` conditionals.
+Its tests run in parallel. Give each test its own project and REPL
+([CLJDEV-D22](../systura/decisions/cljdev/decisions/CLJDEV-D22-run-babashka-integration-tests-in-parallel.md)).
 
 The checker uses `cljdev.graph.interface` for both namespace and var traversal.
 See [query examples](../ramora/dependency-graph.md) and [CLJDEV-D15](../systura/decisions/cljdev/decisions/CLJDEV-D15-separate-the-dependency-graph-from-test-selection.md).

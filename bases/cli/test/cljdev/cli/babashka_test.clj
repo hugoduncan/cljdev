@@ -4,9 +4,18 @@
             [clojure.java.io :as io]
             [clojure.java.shell :as shell]
             [clojure.string :as str]
-            [clojure.test :refer [deftest is testing]])
+            [clojure.test :as test :refer [deftest is testing]])
   (:import (java.nio.file Files)
            (java.nio.file.attribute FileAttribute)))
+
+(defn test-ns-hook
+  "Runs the isolated Babashka projects in parallel and waits for their cleanup."
+  []
+  (let [tests  (filterv #(:test (meta %)) (vals (ns-interns 'cljdev.cli.babashka-test)))
+        report test/report]
+    ;; Keep concurrent failures from interleaving in the runner's output.
+    (binding [test/report (fn [event] (locking report (report event)))]
+      (run! deref (mapv #(future (test/test-var %)) tests)))))
 
 (defn- with-project
   [f]
