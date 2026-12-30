@@ -1,6 +1,6 @@
 ---
 name: clojure-repl-feedback
-description: Use cljdev check and a persistent REPL for short edit/test cycles when implementing, debugging, or refactoring Clojure code and tests.
+description: Use cljdev check when implementing, debugging, or refactoring Clojure code and tests.
 ---
 
 # Clojure REPL Feedback
