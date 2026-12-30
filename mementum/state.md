@@ -18,6 +18,10 @@ not the checker's reference edges. The command scans Git files without a REPL.
 Keep benchmark exceptions in `.clj-kondo/config.edn`, not in the shared copy.
 See [CLJDEV-D16](../systura/decisions/cljdev/decisions/CLJDEV-D16-adopt-shared-clj-kondo-standards.md).
 
+The timeout tests in `cljdev.checker.interface-test` use `with-blocked-check`.
+The first timeout can occur in any phase. Wait for the gate before checking
+progress. `bb test` runs these tests in both Polylith projects.
+
 The [development loops](../ramora/development-loops.md) reuse the project REPL for
 inner checks (CLJDEV-D17). Pre-commit enforcement of the outer loop (CLJDEV-D18)
 is still pending: the hooks do not run the full test suite.

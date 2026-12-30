@@ -201,11 +201,29 @@
         (is (= :tests-failed (:result (check!))))))))
 
 (def ^:private gated-project
-  "A project with a test that waits until the test under way opens the gate."
+  "A project that waits at the gate during h-test."
   (assoc project
-         "tmp/gate.clj"   "(ns tmp.gate)\n(defonce gate (promise))"
-         "tmp/c.clj"      "(ns tmp.c (:require [tmp.gate :as gate]))\n(defn h []\n  (deref gate/gate))"
+         "tmp/c.clj"      "(ns tmp.c)\n(defn h []\n  (tmp.gate/wait!))"
          "tmp/c_test.clj" "(ns tmp.c-test (:require [clojure.test :refer [deftest is]] [tmp.c :as c]))\n(deftest h-test (is (= 1 (c/h))))"))
+
+(defn- with-blocked-check
+  "Starts a check and calls f when the project reaches tmp.gate/wait!."
+  [files f]
+  (with-project files
+    (fn [dir check!]
+      (let [entered (promise)
+            gate    (promise)]
+        (intern (create-ns 'tmp.gate) 'wait!
+                (fn []
+                  (deliver entered true)
+                  (deref gate 10000 :gate-expired)))
+        (try
+          ;; The first timeout can occur in any phase. Inspect progress only at the gate.
+          (when (and (is (= :timed-out (:result (check! :timeout-ms 1))))
+                     (is (deref entered 10000 false) "Check did not reach the gate"))
+            (f dir check! gate))
+          (finally
+            (deliver gate :released)))))))
 
 (def ^:private position
   (juxt :result :phase :current :finished :selected))
@@ -213,37 +231,38 @@
 (deftest time-limit-test
   ;; Tests that a check that runs out of time says where it is, and that the next check
   ;; continues it.
-  (with-project gated-project
-    (fn [_ check!]
-      (let [result (check! :timeout-ms 1500)]
+  (with-blocked-check gated-project
+    (fn [_ check! gate]
+      (let [result (check! :timeout-ms 1)]
         (is (= [:timed-out :test 'tmp.c-test/h-test 1 2] (position result)))
         (is (some #(str/starts-with? % "tmp.c/h (c.clj:3)") (:stack result))))
       (is (= [:timed-out :test 'tmp.c-test/h-test 1 2]
-             (position (check! :timeout-ms 200))))
-      (deliver (value 'tmp.gate/gate) 1)
+             (position (check! :timeout-ms 1))))
+      (deliver gate 1)
       (is (= [:passed 2] ((juxt :result :tests) (check!))))
       (is (= :unchanged (:result (check!)))))))
 
 (deftest outdated-check-test
   ;; Tests that a change to a file ends a check that still runs, and never gives the
   ;; result of the old files.
-  (with-project gated-project
-    (fn [dir check!]
-      (is (= :timed-out (:result (check! :timeout-ms 1500))))
+  (with-blocked-check gated-project
+    (fn [dir check! gate]
+      (is (= :timed-out (:result (check! :timeout-ms 1))))
       (write! dir {"tmp/c.clj" "(ns tmp.c)\n(defn h [] 1)"})
       (testing "while the old test does not end"
         (is (= [:stuck :test 'tmp.c-test/h-test 1 2]
-               (position (check! :cancel-ms 100))
-               (position (check! :cancel-ms 100)))))
+               (position (check! :cancel-ms 1))
+               (position (check! :cancel-ms 1)))))
       (testing "after the old test ends, with a result that is now wrong"
-        (deliver (value 'tmp.gate/gate) :wrong)
+        (deliver gate :wrong)
         (is (= [:passed 1] ((juxt :result :tests) (check!))))))))
 
 (deftest slow-load-test
   ;; Tests that a load that takes too long continues, and the next check uses it.
-  (with-project (update project "tmp/c.clj" str "\n(Thread/sleep 1500)")
-    (fn [_ check!]
-      (is (= [:timed-out :load] ((juxt :result :phase) (check! :timeout-ms 700))))
+  (with-blocked-check (update project "tmp/c.clj" str "\n(tmp.gate/wait!)")
+    (fn [_ check! gate]
+      (is (= [:timed-out :load] ((juxt :result :phase) (check! :timeout-ms 1))))
+      (deliver gate :continue)
       (is (= [:passed 1] ((juxt :result :tests) (check!)))))))
 
 (deftest scripts-test
