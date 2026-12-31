@@ -1,5 +1,9 @@
 # Working state
 
+[CLJDEV-D34](../systura/decisions/cljdev/decisions/CLJDEV-D34-let-the-project-define-bb-verify.md):
+The consuming project defines `bb verify` for the outer loop. This is a task
+convention, not a cljdev command or a `cljdev.edn` option.
+
 [CLJDEV-D33](../systura/decisions/cljdev/decisions/CLJDEV-D33-test-decisions-without-starting-a-project.md):
 Use `checker.core-test`, `selection-test` and `test-run-test` for decisions
 that only need data. Keep CLI configuration tests in `cljdev.cli.project-test`
