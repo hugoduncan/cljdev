@@ -1,5 +1,9 @@
 # Working state
 
+[Development loop experiment](../benchmarks/loops-2026-12-31/plan.md):
+keep the dated plan fixed. Record deviations separately. Use isolated clones
+and preserve the original agent measurements.
+
 [CLJDEV-D35](../systura/decisions/cljdev/decisions/CLJDEV-D35-report-what-to-do-after-a-check.md):
 Give next steps with the verdict. Feedback guidelines for `bb verify` do not
 require projects to implement an output format. `cljdev.verify` in
