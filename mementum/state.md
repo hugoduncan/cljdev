@@ -1,5 +1,11 @@
 # Working state
 
+[CLJDEV-D33](../systura/decisions/cljdev/decisions/CLJDEV-D33-test-decisions-without-starting-a-project.md):
+Use `checker.core-test`, `selection-test` and `test-run-test` for decisions
+that only need data. Keep CLI configuration tests in `cljdev.cli.project-test`
+outside the Babashka test hook. Checker teardown must leave unrelated namespaces
+alone, even when they loaded during a check.
+
 [CLJDEV-D32](../systura/decisions/cljdev/decisions/CLJDEV-D32-separate-check-decisions-from-effects.md):
 The checker obtains the Git diff only on the first selective scan. Selection
 requests analysis. The caller runs clj-kondo. Keep the REPL transition

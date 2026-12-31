@@ -22,6 +22,7 @@ CLJDEV-D29	cljdev	Show Help for One Command	systura/decisions/cljdev/decisions/C
 CLJDEV-D30	cljdev	Make Project Setup Discoverable from the CLI	systura/decisions/cljdev/decisions/CLJDEV-D30-make-project-setup-discoverable-from-the-cli.md
 CLJDEV-D31	cljdev	Put the Check Command in the Skill Description	systura/decisions/cljdev/decisions/CLJDEV-D31-put-the-check-command-in-the-skill-description.md
 CLJDEV-D32	cljdev	Separate Check Decisions from Effects	systura/decisions/cljdev/decisions/CLJDEV-D32-separate-check-decisions-from-effects.md
+CLJDEV-D33	cljdev	Test Decisions Without Starting a Project	systura/decisions/cljdev/decisions/CLJDEV-D33-test-decisions-without-starting-a-project.md
 CLJDEV-D4	cljdev	Adopt Project Tooling Setup	systura/decisions/cljdev/decisions/CLJDEV-D4-adopt-project-tooling-setup.md
 CLJDEV-D5	cljdev	Use a Polylith Layout	systura/decisions/cljdev/decisions/CLJDEV-D5-use-a-polylith-layout.md
 CLJDEV-D6	cljdev	Start the Project REPL with Development Paths	systura/decisions/cljdev/decisions/CLJDEV-D6-start-the-project-repl-with-development-paths.md
