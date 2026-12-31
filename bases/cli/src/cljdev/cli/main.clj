@@ -60,11 +60,9 @@
              ". Add the test directories to the :test or :dev alias in deps.edn.")))))
 
 (defn- check-with
-  [connection exclude-paths {:keys [all?] :as options}]
+  [connection exclude-paths options]
   (try
-    (let [result (checker/check connection
-                                (cond-> (assoc options :cancel-ms 2000)
-                                  (not all?) (assoc :git-changed (project/git-changed (:dir connection)))))]
+    (let [result (checker/check connection (assoc options :cancel-ms 2000 :git? true))]
       (if-let [warning (outside-classpath connection exclude-paths result)]
         (update result :warnings conj warning)
         result))

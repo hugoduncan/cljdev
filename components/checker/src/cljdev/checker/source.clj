@@ -50,6 +50,21 @@
           {:namespaces {}}
           {:error (read-error reader e)})))))
 
+(defn- git
+  [& args]
+  (let [{:keys [exit out]} (apply shell/sh "git" args)]
+    (when (zero? exit) out)))
+
+(defn git-changed
+  "Returns canonical changed and new paths, or nil without a Git baseline."
+  []
+  (when-let [root (some-> (git "rev-parse" "--show-toplevel") str/trim)]
+    (when-let [changed (git "-C" root "diff" "--no-renames" "--name-only" "-z" "HEAD")]
+      (when-let [added (git "-C" root "ls-files" "--others" "--exclude-standard" "-z")]
+        (into #{} (comp (remove str/blank?)
+                        (map #(.getCanonicalPath (io/file root %))))
+              (str/split (str changed added) #"\u0000"))))))
+
 (defn git-paths
   "Includes deletions in classpath directories, even when their parents are gone."
   [dirs paths]
@@ -63,18 +78,13 @@
    An untracked file has no baseline, so it requires namespace selection."
   [paths]
   (when (seq paths)
-    (let [{:keys [exit out]} (shell/sh "git" "rev-parse" "--show-toplevel")]
-      (when (zero? exit)
-        (let [root (str (str/trim out) File/separator)]
-          (into {}
-                (keep (fn [path]
-                        (when (str/starts-with? path root)
-                          (let [revision (str "HEAD:" (subs path (count root)))
-                                result (shell/sh "git" "show" revision)
-                                content (:out result)]
-                            (when (zero? (:exit result))
-                              [path (assoc (parse-content path content) :content content)])))))
-                paths))))))
+    (when-let [root (some-> (git "rev-parse" "--show-toplevel") str/trim (str File/separator))]
+      (into {}
+            (keep (fn [path]
+                    (when (str/starts-with? path root)
+                      (when-let [content (git "show" (str "HEAD:" (subs path (count root))))]
+                        [path (assoc (parse-content path content) :content content)]))))
+            paths))))
 
 (defn scan
   "Returns the scan of the Clojure files in dirs.

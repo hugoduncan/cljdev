@@ -354,3 +354,11 @@
       (let [path "tmp/a_test.clj"]
         (write! dir {path (str/replace (slurp (io/file dir path)) "(and *a* *b*)" "(and *b* *a*)")})
         (is (= [:passed 1 :vars] ((juxt :result :tests :selection) (check!))))))))
+
+(deftest baseline-source-test
+  ;; A previous scan, even an empty one, removes the need for a Git diff.
+  (let [source #'core/baseline-source]
+    (is (= :git (source nil {:git? true})))
+    (is (= :none (source nil {:git? true :all? true})))
+    (is (= :scan (source {} {:git? true})))
+    (is (= :supplied (source nil {:git? true :git-changed #{}})))))

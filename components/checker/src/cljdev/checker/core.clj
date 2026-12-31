@@ -29,7 +29,7 @@
      :tests        those of them that can have tests, in the sequence to run them
      :unreached    the changed namespaces that no tests reach
      :pinned       the changed namespaces that this process must not reload"
-  [before files paths waiting retry all?]
+  [before files paths {:keys [retry pending]} all? loaded]
   (let [namespaces (source/namespaces files)
         existing   #(into #{} (filter namespaces) %)
         changed    (set/union (set retry) (source/defined-in before paths)
@@ -39,19 +39,19 @@
         distance   (impact changed)
         ;; Deleted namespaces are still roots, but cannot themselves be loaded.
         affected   (existing (keys distance))
-        pending    (existing (keys waiting))
+        blocked    (existing (keys pending))
         testing    (existing (keys (impact '#{clojure.test})))
-        tests      (if all? testing (set/union pending (set/intersection affected testing)))
+        tests      (if all? testing (set/union blocked (set/intersection affected testing)))
         ;; A selective check may never have loaded an unchanged test namespace.
         needed     (if all?
                      (set/difference (existing (keys (graph/distances requires :dependencies tests)))
-                                     (loaded-libs))
-                     pending)
+                                     loaded)
+                     blocked)
         reloadable (reload/reloadable namespaces (set/union affected needed))
         reached?   #(seq (graph/nearest requires :callers [%] tests))
         ;; Run the tests that are most likely to fail first.
         priority   (fn [sym]
-                     [(if (and (contains? waiting sym) (not= :waiting (get waiting sym))) 0 1)
+                     [(if (and (contains? pending sym) (not= :waiting (get pending sym))) 0 1)
                       (get distance sym 0)
                       (str sym)])]
     {:namespaces namespaces
@@ -147,14 +147,44 @@
         :when error]
     (assoc error :path path)))
 
+(defn- index-files!
+  [files paths]
+  (try
+    (graph/index-files files paths)
+    ;; Missing executable or incomplete analysis. Selection errors must propagate.
+    (catch Exception _ nil)))
+
+(defn- test-plan!
+  [baseline files paths {:keys [pending retry]} all? plan]
+  (cond
+    all? [files (assoc plan :selection :all)]
+    (seq retry) [files (assoc plan :selection :namespaces)]
+    :else
+    (let [request (selection/analysis-request baseline files paths plan
+                                              (System/getProperty "babashka.version"))
+          indexed (when request (index-files! files (:paths request)))]
+      [(or indexed files) (selection/narrow plan pending paths request indexed)])))
+
+(defn- baseline-source
+  [before {:keys [all? git? git-changed]}]
+  (cond
+    before :scan
+    all? :none
+    git-changed :supplied
+    git? :git
+    :else :none))
+
 (defn- run-check!
   "Does one check on the current thread. Does not change state."
-  [progress {before :files previous :last :keys [pending retry]} {:keys [dirs git-changed all?]}]
+  [progress {before :files previous :last :keys [pending retry] :as state} {:keys [dirs all?] :as options}]
   (let [first? (nil? before)
+        changes (case (baseline-source before options)
+                  :git (source/git-changed)
+                  :supplied (:git-changed options)
+                  nil)
         files  (source/scan before dirs)
-        git?   (and first? git-changed (not all?))
-        paths  (if git?
-                 (source/git-paths dirs git-changed)
+        paths  (if changes
+                 (source/git-paths dirs changes)
                  (source/changed-paths before files))
         errors (unreadable files (if all? (keys files) paths))]
     (if (seq errors)
@@ -164,13 +194,10 @@
           (reload/init! dirs))
         (if (and (not all?) (empty? paths) (empty? pending) (empty? retry))
           {:result :unchanged :last previous :files files}
-          (let [baseline (if git? (source/committed-files paths) before)
-                plan (select baseline files paths pending retry all?)
+          (let [baseline (if changes (source/committed-files paths) before)
+                plan (select baseline files paths state all? (when all? (loaded-libs)))
                 _ (swap! progress assoc :phase :select :files files :selected (:tests plan))
-                [indexed narrowed] (cond
-                                     all? [files (assoc plan :selection :all)]
-                                     (seq retry) [files (assoc plan :selection :namespaces)]
-                                     :else (selection/narrow baseline files paths pending plan))]
+                [indexed narrowed] (test-plan! baseline files paths state all? plan)]
             (assoc (load-and-test! progress first? indexed narrowed) :files indexed)))))))
 
 (defn- next-state
@@ -265,6 +292,7 @@
    Options:
      :dirs          the directories of the source and test files
      :all?          run all tests, regardless of changes or previous failures
+     :git?          obtain the initial diff from Git in the project REPL
      :git-changed   the canonical paths of the files that differ from the last commit,
                     or nil when that is unknown. The first check uses it.
      :timeout-ms    the time limit

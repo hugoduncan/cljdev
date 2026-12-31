@@ -44,6 +44,7 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D29 Show Help for One Command](decisions/CLJDEV-D29-show-help-for-one-command.md)
 - [CLJDEV-D30 Make Project Setup Discoverable from the CLI](decisions/CLJDEV-D30-make-project-setup-discoverable-from-the-cli.md)
 - [CLJDEV-D31 Put the Check Command in the Skill Description](decisions/CLJDEV-D31-put-the-check-command-in-the-skill-description.md)
+- [CLJDEV-D32 Separate Check Decisions from Effects](decisions/CLJDEV-D32-separate-check-decisions-from-effects.md)
 
 ## Retired choices
 

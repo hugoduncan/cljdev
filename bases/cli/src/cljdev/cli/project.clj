@@ -21,19 +21,6 @@
   [dir]
   (some-> (git dir "rev-parse" "--show-toplevel") str/trim io/file .getCanonicalFile))
 
-(defn git-changed
-  "Returns canonical paths of changed and new files since the last commit.
-   Returns nil when Git cannot say."
-  [dir]
-  (when-let [root (git-root dir)]
-    (let [changed (git root "diff" "--no-renames" "--name-only" "-z" "HEAD")
-          added   (git root "ls-files" "--others" "--exclude-standard" "-z")]
-      (when (and changed added)
-        (into #{}
-              (comp (remove str/blank?)
-                    (map #(.getCanonicalPath (io/file root %))))
-              (str/split (str changed added) #"\u0000"))))))
-
 (defn- directories
   "Returns dir and its parents, up to the root of the Git repository."
   [dir]

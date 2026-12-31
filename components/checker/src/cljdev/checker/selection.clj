@@ -27,7 +27,7 @@
 (defn- changes
   [old current]
   (when (and old current)
-    (let [[before context] (forms old)
+    (let [[before context] (try (forms old) (catch Exception _ nil))
           [after new-context] (forms current)]
       ;; Deleting or renaming a var can leave only stale references. Run the whole
       ;; namespace selection in that case rather than trust the new graph alone.
@@ -72,28 +72,22 @@
         (when (every? (set tests) (keys chosen))
           (quick-plan plan chosen pending))))))
 
+(defn analysis-request
+  "Returns the roots and paths needed to narrow this plan, or nil to skip analysis."
+  [before files paths {:keys [namespaces tests syms]} bb?]
+  (when (and (seq tests) (seq paths))
+    (let [roots (mapv #(changed-vars before files %) paths)]
+      (when (every? seq roots)
+        (let [candidates (into #{} (mapcat #(get-in namespaces [% :paths])) syms)]
+          ;; clj-kondo can omit :bb branches even when it finds other tests.
+          (when-not (and bb? (some #(str/includes? (get-in files [% :content]) "#?") candidates))
+            {:paths candidates :roots (into [] cat roots)}))))))
+
 (defn narrow
-  "Returns [indexed-files selection].
-   Narrow tests, never the reload set. If any changed form cannot be traced,
-   keep all affected namespace tests."
-  [before files paths pending {:keys [namespaces tests syms] :as plan}]
-  (let [broad (assoc plan :selection :namespaces)
-        fallback [files broad]]
-    (cond
-      (empty? tests) fallback
-      (empty? paths) [files (quick-plan plan {} pending)]
-      :else
-      (try
-        (let [roots (mapv #(changed-vars before files %) paths)
-              candidates (into #{} (mapcat #(get-in namespaces [% :paths])) syms)]
-          ;; clj-kondo can omit :bb branches even when it reports a path to other tests.
-          (if-let [indexed (and (every? seq roots)
-                                (not (and (System/getProperty "babashka.version")
-                                          (some #(str/includes? (get-in files [% :content]) "#?") candidates)))
-                                (graph/index-files files candidates))]
-            [indexed (or (select-vars (select-keys indexed candidates) (into [] cat roots)
-                                      plan pending) broad)]
-            fallback))
-        (catch Exception _
-          ;; Missing executable, incompatible output or unreadable old revision.
-          fallback)))))
+  "Narrow only the tests. Retain the namespace plan if any change is untraced."
+  [plan pending paths request indexed]
+  (or (when (and (empty? paths) (seq (:tests plan)))
+        (quick-plan plan {} pending))
+      (when indexed
+        (select-vars (select-keys indexed (:paths request)) (:roots request) plan pending))
+      (assoc plan :selection :namespaces)))

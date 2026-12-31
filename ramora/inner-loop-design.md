@@ -35,8 +35,8 @@ project took 0.16 s, or 1.6 s when it also had to start the REPL.
 
 | Part | Runs in | Work |
 |---|---|---|
-| **Command** | babashka | Finds the REPL, sends the checker to it, asks Git for changed files, prints the result |
-| **Checker** | The project's REPL | Finds changes, reloads, selects and runs tests, returns the result as data |
+| **Command** | babashka | Finds the REPL, sends the checker to it, prints the result |
+| **Checker** | The project's REPL | Gets the initial Git diff for a selective check, reloads, selects and runs tests, returns the result as data |
 
 The command manages a [private REPL](../README.md#manage-the-cljdev-repl) per
 canonical project directory. It checks the launch token in the process arguments
