@@ -42,7 +42,10 @@ Keep the fingerprint independent of comments, task bodies and discovery exclusio
 lets a library with both manifests select `:runtime :bb` in `cljdev.edn`.
 The same injected checker must load on JVM Clojure and Babashka. `cljdev.cli.babashka-test`
 exercises real Babashka nREPLs, including Git changes and `:bb` conditionals.
-Its tests run in parallel. Give each test its own project and REPL
+Test `.bb` discovery in `cljdev.cli.gaps-test` without a REPL. Test load retries
+in the checker. The six remaining Babashka integration tests took 2.15 s
+in sequence and 1.12 s in parallel on average over three runs per mode.
+They still run in parallel. Give each test its own project and REPL
 ([CLJDEV-D22](../systura/decisions/cljdev/decisions/CLJDEV-D22-run-babashka-integration-tests-in-parallel.md)).
 
 The checker uses `cljdev.graph.interface` for both namespace and var traversal.
