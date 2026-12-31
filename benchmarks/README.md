@@ -20,7 +20,9 @@ Do not change a task or its fixture after results are recorded for it. Make a ne
 task instead, because the results are no longer comparable.
 
 See [Measure both loops](skill-use.md#measure-both-loops) to compare how agents
-use `bb cljdev check` and `bb verify` on the first two tasks.
+use `bb cljdev check` and `bb verify` on the first two tasks. The
+[reporting trial](verify-feedback.md) checks whether the agent can report
+the test totals and warnings.
 
 ## Run a task
 

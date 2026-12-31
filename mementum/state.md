@@ -4,7 +4,9 @@
 Give next steps with the verdict. Feedback guidelines for `bb verify` do not
 require projects to implement an output format. `cljdev.verify` in
 `development/src` summarises successful commands and retains failures.
-`bb test` runs its tests in Babashka before the Polylith suite.
+`bb test` runs its tests in Babashka before the Polylith suite. The
+[reporting trial](../benchmarks/verify-feedback.md) measures the output, not
+the price of a completed development task.
 
 [CLJDEV-D34](../systura/decisions/cljdev/decisions/CLJDEV-D34-let-the-project-define-bb-verify.md):
 The consuming project defines `bb verify` for the outer loop. This is a task
