@@ -114,7 +114,9 @@
           (testing "task edits and discovery exclusions do not change the classpath"
             (spit bb ";; comment\n{:paths [\"src\", \"test\"] :tasks {hello #(prn %)}}")
             (is (= initial (command dir "start")))
-            (spit (io/file dir "cljdev.edn") "{:exclude-paths [\"test\"]}")
+            (io/make-parents dir "corpus/example_test.bb")
+            (spit (io/file dir "corpus/example_test.bb") "(ns broken")
+            (spit (io/file dir "cljdev.edn") "{:exclude-paths [\"test\" \"corpus/\"]}")
             (is (= initial (command dir "start"))))
           (testing "a passing test still leaves a warning for the missing directory"
             (spit (io/file dir "test/visible_test.bb")
@@ -128,7 +130,7 @@
             (let [text (command dir "test")]
               (is (str/includes? text "Restarted") text)
               (is (str/includes? text "PASSED 2 tests") text)
-              (is (not (str/includes? text "extra/calc_test.bb")) text))
+              (is (not (str/includes? text "cannot see")) text))
             (is (not= initial (command dir "status")))))))))
 
 (deftest empty-classpath-test
