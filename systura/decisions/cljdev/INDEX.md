@@ -47,6 +47,7 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D32 Separate Check Decisions from Effects](decisions/CLJDEV-D32-separate-check-decisions-from-effects.md)
 - [CLJDEV-D33 Test Decisions Without Starting a Project](decisions/CLJDEV-D33-test-decisions-without-starting-a-project.md)
 - [CLJDEV-D34 Let the Project Define bb verify](decisions/CLJDEV-D34-let-the-project-define-bb-verify.md)
+- [CLJDEV-D35 Report What to Do After a Check](decisions/CLJDEV-D35-report-what-to-do-after-a-check.md)
 
 ## Retired choices
 

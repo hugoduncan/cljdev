@@ -1,5 +1,9 @@
 # Working state
 
+[CLJDEV-D35](../systura/decisions/cljdev/decisions/CLJDEV-D35-report-what-to-do-after-a-check.md):
+Give next steps with the verdict. Feedback guidelines for `bb verify` do not
+require projects to implement an output format.
+
 [CLJDEV-D34](../systura/decisions/cljdev/decisions/CLJDEV-D34-let-the-project-define-bb-verify.md):
 The consuming project defines `bb verify` for the outer loop. This is a task
 convention, not a cljdev command or a `cljdev.edn` option. Here `bb verify`

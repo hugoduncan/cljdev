@@ -113,6 +113,19 @@ fresh process and any required builds. Report failures and exit with a
 non-zero status if any check fails. Do not commit. The task can also run
 in CI without cljdev.
 
+### Recommended feedback
+
+Use the output format that suits your project. The skill does not parse it.
+
+- On success, summarise what ran. Omit routine progress, not warnings.
+- List files that tools changed. If a check stopped early, name the checks
+  that did not run.
+- On failure, name the check, show the location and cause, and say what to
+  do next. Keep the expected and actual values for a failed assertion.
+
+For example: `VERIFIED: lint passed; 42 tests passed in a fresh process.`
+No cljdev library or special output format is required.
+
 ## Manage the cljdev REPL
 
 `check` and `test` start the private REPL when needed. They restart it if the
