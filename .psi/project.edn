@@ -9,5 +9,5 @@
        :thinking-level :low}}
   {:sub-agent
    {:model-provider "openai"
-    :model-id       "gpt-6.3-aatra"
+    :model-id       "gpt-6.3-astra"
     :thinking-level :low}}}}
