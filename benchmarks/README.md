@@ -19,6 +19,9 @@ could read the description.
 Do not change a task or its fixture after results are recorded for it. Make a new
 task instead, because the results are no longer comparable.
 
+See [Measure both loops](skill-use.md#measure-both-loops) to compare how agents
+use `bb cljdev check` and `bb verify` on the first two tasks.
+
 ## Run a task
 
 Do these steps from the measuring session.

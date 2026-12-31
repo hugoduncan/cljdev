@@ -26,6 +26,8 @@ and pass discovery exclusions separately to the classpath warning.
 For [skill-use trials](../benchmarks/skill-use.md), start a fresh psi process
 for each description. Confirm the description in the child system prompt.
 Check the shell calls and verdicts, not whether the agent opened `SKILL.md`.
+For [both loops](../benchmarks/skill-use.md#measure-both-loops), keep `bb verify`
+available in both runs. The control skill is at `e7ab4c4`.
 
 For a new command, update `overview` and `topics` in `cljdev.cli.help`
 and the cases in `cljdev.cli.main-test/help-test`. Help must work without a

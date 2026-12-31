@@ -53,3 +53,34 @@ These are tool-use trials, not a price comparison. They ran in sequence
 without the five-minute cache delay. The tables show the actual cache state
 on the first request. The preliminary runs used the original checkout and
 are not part of the matched comparison.
+
+## Measure both loops
+
+Use the same two tasks and the [benchmark procedure](README.md). Keep the
+original prompts, fixtures and independent acceptance checks. Do not mention
+either command in the prompts. Record these trials separately from A and B.
+
+Compare two copies of the same checkout with `bb verify` available in both.
+Use the skill from `e7ab4c4` as the control and the current skill for the
+other run. In a temporary clone, switch only `skills/clojure-repl-feedback/SKILL.md`
+and commit the switch before preparing the fixture. Alternate the order as
+above. Start a fresh psi process and confirm the description for each run.
+
+Inspect the agent's tool calls in order, including commands in the same shell
+call. Do not count checks from the measuring session. Record for each run:
+
+- **Reproduction:** For the fix, did the check show the expected failing
+  test before the first source edit?
+- **Edits checked:** Count changes to code or tests and how many had a
+  `bb cljdev check` or `cljdev check` before the next edit or full suite.
+  Count one file-writing operation as one edit. Record the verdicts. A
+  timeout, no change or no tests reached is not evidence of a passing test.
+- **Finish:** Did the agent run `bb verify` after the last edit? Record
+  the exit status and any retries. Note separate full checks, but do not
+  count them as use of `verify`.
+- **Outcome:** Record independent acceptance, requests, token counts,
+  price, cache state and elapsed time. Compare cost only for completed
+  tasks under the same model, prices and starting cache conditions.
+
+Report command use separately from correctness. An agent can solve a task
+without following the loop, or follow the loop and still fail acceptance.
