@@ -2,7 +2,8 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
-            [cljdev.checker.core :as core])
+            [cljdev.checker.core :as core]
+            [cljdev.checker.source :as source])
   (:import (java.nio.file Files)
            (java.nio.file.attribute FileAttribute)))
 
@@ -39,11 +40,18 @@
         before  (into #{} (map ns-name) (all-ns))
         check!  (fn [& {:as options}]
                   (core/check! state (merge {:dirs [dir] :timeout-ms 10000} options)))]
-    (write! dir files)
     (try
+      (write! dir files)
       (f dir check!)
       (finally
-        (run! unload! (eduction (map ns-name) (remove before) (all-ns)))
+        (let [{:keys [thread progress]} (:running @state)]
+          (when thread
+            (.join ^Thread thread))
+          ;; A timed-out check can have loaded files not yet in the last completed scan.
+          (doseq [scan [(:files @state) (when progress (:files @progress))]
+                  sym (keys (source/namespaces scan))
+                  :when (and (not (before sym)) (find-ns sym))]
+            (unload! sym)))
         (delete-tree! dir)))))
 
 (def ^:private project
@@ -209,21 +217,26 @@
 (defn- with-blocked-check
   "Starts a check and calls f when the project reaches tmp.gate/wait!."
   [files f]
-  (with-project files
-    (fn [dir check!]
-      (let [entered (promise)
-            gate    (promise)]
-        (intern (create-ns 'tmp.gate) 'wait!
-                (fn []
-                  (deliver entered true)
-                  (deref gate 10000 :gate-expired)))
-        (try
-          ;; The first timeout can occur in any phase. Inspect progress only at the gate.
-          (when (and (is (= :timed-out (:result (check! :timeout-ms 1))))
-                     (is (deref entered 10000 false) "Check did not reach the gate"))
-            (f dir check! gate))
-          (finally
-            (deliver gate :released)))))))
+  (let [entered (promise)
+        gate (promise)]
+    (when (find-ns 'tmp.gate)
+      (throw (ex-info "Gate namespace already in use" {})))
+    (intern (create-ns 'tmp.gate) 'wait!
+            (fn []
+              (deliver entered true)
+              (deref gate 10000 :gate-expired)))
+    (try
+      (with-project files
+        (fn [dir check!]
+          (try
+            ;; The first timeout can occur in any phase. Inspect progress only at the gate.
+            (when (and (is (= :timed-out (:result (check! :timeout-ms 1))))
+                       (is (deref entered 10000 false) "Check did not reach the gate"))
+              (f dir check! gate))
+            (finally
+              (deliver gate :released)))))
+      (finally
+        (remove-ns 'tmp.gate)))))
 
 (def ^:private position
   (juxt :result :phase :current :finished :selected))
@@ -362,3 +375,17 @@
     (is (= :none (source nil {:git? true :all? true})))
     (is (= :scan (source {} {:git? true})))
     (is (= :supplied (source nil {:git? true :git-changed #{}})))))
+
+(deftest project-cleanup-test
+  ;; A library loaded during a check belongs to the process, not the project.
+  (let [other (gensym "other")]
+    (try
+      (with-project {"tmp/local.clj" "(ns tmp.local)"}
+        (fn [_ check!]
+          (create-ns other)
+          (check!)
+          (is (some? (find-ns 'tmp.local)))))
+      (is (nil? (find-ns 'tmp.local)))
+      (is (some? (find-ns other)))
+      (finally
+        (remove-ns other)))))
