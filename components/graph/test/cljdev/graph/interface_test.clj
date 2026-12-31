@@ -19,15 +19,19 @@
       (is (= '#{app} (graph/nearest g :dependencies '[app] '#{app base})))
       (is (empty? (graph/nearest g :callers '[base] '#{other}))))))
 
+(def ^:private example
+  {"a.clj" "(ns a)\n(defn f [] 1)\n(defn g [] (f))"
+   "b.clj" "(ns b (:require [a :as a]))\n(defn h [] (+ (a/f) (a/f) (a/g)))"})
+
 (defn- with-sources
-  [f]
+  [files f]
   (let [dir (.toFile (Files/createTempDirectory "graph" (into-array FileAttribute [])))
-        a (.getCanonicalPath (io/file dir "a.clj"))
-        b (.getCanonicalPath (io/file dir "b.clj"))]
+        path #(.getCanonicalPath (io/file dir %))]
     (try
-      (spit a "(ns a)\n(defn f [] 1)\n(defn g [] (f))")
-      (spit b "(ns b (:require [a :as a]))\n(defn h [] (+ (a/f) (a/f) (a/g)))")
-      (f a b)
+      (doseq [[filename content] files]
+        (io/make-parents dir filename)
+        (spit (path filename) content))
+      (f dir (path "a.clj") (path "b.clj"))
       (finally
         (run! io/delete-file (reverse (file-seq dir)))))))
 
@@ -40,36 +44,32 @@
 (deftest project-config-test
   ;; Both analysis modes need project rules, but must not install generated rules.
   (with-sources
-    (fn [a b]
-      (let [dir (.getParentFile (io/file a))
-            config (io/file dir ".clj-kondo/config.edn")
-            hook (io/file dir ".clj-kondo/hooks/a.clj")]
-        (io/make-parents hook)
-        (spit config "{:lint-as {a/deff clojure.core/defn}
-                       :hooks {:macroexpand {a/emit hooks.a/emit}}}")
-        (spit hook "(ns hooks.a) (defmacro emit [] (list 'a/f))")
-        (spit a "(ns a)
-                 (defmacro with-x {:clj-kondo/config '{:lint-as {a/with-x clojure.core/let}}}
-                   [b & body] `(let ~b ~@body))
-                 (defmacro ^:clj-kondo/macroexpand-hook expand-x [] 1)
-                 (defn f [] 1)")
-        (spit b "(ns b (:require [a :as a])) (a/deff g [] (a/emit))")
-        (let [config-dir (.getParentFile config)
-              before (config-files config-dir)]
-          (shell/with-sh-dir dir
-            (testing "check follows the call that the project hook adds"
-              (is (= '#{b/g} (graph/callers (graph/build [a b]) 'a/f)))
-              (is (= before (config-files config-dir))))
-            (testing "test-gaps sees the definition that :lint-as introduces"
-              (let [analysis (graph/reduce-analysis merge {} [a b])]
-                (is (some #(= 'g (:name %)) (:var-definitions analysis))))
-              (is (= before (config-files config-dir))))))))))
+    {".clj-kondo/config.edn" "{:lint-as {a/deff clojure.core/defn}
+                              :hooks {:macroexpand {a/emit hooks.a/emit}}}"
+     ".clj-kondo/hooks/a.clj" "(ns hooks.a) (defmacro emit [] (list 'a/f))"
+     "a.clj" "(ns a)
+              (defmacro with-x {:clj-kondo/config '{:lint-as {a/with-x clojure.core/let}}}
+                [b & body] `(let ~b ~@body))
+              (defmacro ^:clj-kondo/macroexpand-hook expand-x [] 1)
+              (defn f [] 1)"
+     "b.clj" "(ns b (:require [a :as a])) (a/deff g [] (a/emit))"}
+    (fn [dir a b]
+      (let [config-dir (io/file dir ".clj-kondo")
+            before (config-files config-dir)]
+        (shell/with-sh-dir dir
+          (testing "check follows the call that the project hook adds"
+            (is (= '#{b/g} (graph/callers (graph/build [a b]) 'a/f)))
+            (is (= before (config-files config-dir))))
+          (testing "test-gaps sees the definition that :lint-as introduces"
+            (let [analysis (graph/reduce-analysis merge {} [a b])]
+              (is (some #(= 'g (:name %)) (:var-definitions analysis))))
+            (is (= before (config-files config-dir)))))))))
 
 (deftest analysis-test
   ;; A call-site consumer needs data that a plain reference graph discards.
-  (with-sources
-    (fn [a b]
-      (spit b "(ns b (:require [a :as a])) (defn- h [] [a/f (a/f)])")
+  (with-sources {"a.clj" "(ns a) (defn f [] 1)"
+                 "b.clj" "(ns b (:require [a :as a])) (defn- h [] [a/f (a/f)])"}
+    (fn [_ a b]
       (let [{:keys [var-definitions var-usages]}
             (graph/reduce-analysis merge {} [a b])]
         (is (:private (some #(when (= 'h (:name %)) %) var-definitions)))
@@ -88,8 +88,8 @@
 
 (deftest var-graph-test
   ;; A snapshot answers queries about unloaded code even after the source changes.
-  (with-sources
-    (fn [a b]
+  (with-sources example
+    (fn [_ a b]
       (let [g (graph/build [a b])]
         (spit b "(ns b)")
         (is (= {:defined-by 'clojure.core/defn :filename a :row 2 :col 1}
@@ -101,8 +101,8 @@
 
 (deftest incremental-test
   ;; The caller controls invalidation and the set of files visible in a query.
-  (with-sources
-    (fn [a b]
+  (with-sources example
+    (fn [_ a b]
       (let [indexed (graph/index-files {} [a b])
             subset (graph/from-files (select-keys indexed [a]))]
         (is (= '#{a/g} (graph/callers subset 'a/f)))
