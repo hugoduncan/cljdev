@@ -43,6 +43,7 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D28 Restart on Startup Configuration Changes](decisions/CLJDEV-D28-restart-on-startup-configuration-changes.md)
 - [CLJDEV-D29 Show Help for One Command](decisions/CLJDEV-D29-show-help-for-one-command.md)
 - [CLJDEV-D30 Make Project Setup Discoverable from the CLI](decisions/CLJDEV-D30-make-project-setup-discoverable-from-the-cli.md)
+- [CLJDEV-D31 Put the Check Command in the Skill Description](decisions/CLJDEV-D31-put-the-check-command-in-the-skill-description.md)
 
 ## Retired choices
 

@@ -1,5 +1,9 @@
 # Working state
 
+For [skill-use trials](../benchmarks/skill-use.md), start a fresh psi process
+for each description. Confirm the description in the child system prompt.
+Check the shell calls and verdicts, not whether the agent opened `SKILL.md`.
+
 For a new command, update `overview` and `topics` in `cljdev.cli.help`
 and the cases in `cljdev.cli.main-test/help-test`. Help must work without a
 project ([CLJDEV-D29](../systura/decisions/cljdev/decisions/CLJDEV-D29-show-help-for-one-command.md)).
