@@ -71,3 +71,28 @@
         (is (= 1 exit) text)
         (is (str/includes? text "TIMED OUT") text)
         (is (= "STOPPED" (command dir "status")))))))
+
+(deftest runtime-test
+  ;; A library with two manifests uses the JVM unless it opts into Babashka.
+  (let [both #{"deps.edn" "bb.edn"}
+        options #'project/project-options]
+    (is (= :bb (:runtime (options "." #{"bb.edn"} nil))))
+    (is (= :jvm (:runtime (options "." both nil))))
+    (is (= "bb.edn" (:manifest (options "." both {:runtime :bb}))))
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"requires bb.edn"
+                          (options "." #{"deps.edn"} {:runtime :bb})))))
+
+(deftest settings-test
+  ;; Validate settings before using them for either discovery or startup.
+  (let [validate #'project/validate-settings]
+    (doseq [bad [nil {:unknown true} {:runtime :other} {:exclude-paths "src"}
+                 {:exclude-paths ["src/../other"]} {:exclude-paths ["/tmp"]}]]
+      (is (thrown? clojure.lang.ExceptionInfo (validate bad)) (pr-str bad)))
+    (is (= ["src/demo"] (:exclude-paths (validate {:exclude-paths ["src/demo"]}))))))
+
+(deftest startup-inputs-test
+  ;; Discovery settings and unused alias names do not belong on the command line.
+  (let [config (#'project/with-classpath {:runtime :jvm :exclude-paths ["test"]}
+                                         {:aliases {:test {} :dev {} :build {}}})]
+    (is (= [:dev :test] (:aliases config)))
+    (is (= (project/startup config) (project/startup (dissoc config :exclude-paths))))))
