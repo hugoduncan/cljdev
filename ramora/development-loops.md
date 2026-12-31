@@ -78,7 +78,12 @@ In this repository `bb verify` stops at the first failed step:
    ([CLJDEV-D8](../systura/decisions/cljdev/decisions/CLJDEV-D8-fix-formatting-and-lint-in-the-outer-loop.md)).
 2. `bb pre-commit` runs the hooks on all tracked files. If a hook changes a
    file, review the change and repeat verification.
-3. `bb test` runs all brick tests in a fresh process.
+3. `bb test` checks the report in Babashka and runs all brick tests in a
+   fresh JVM.
+
+`bb verify` reports repairs, warnings and a total for the tests and assertions.
+It shows the failed command's output and names the steps that did not run.
+Run `bb test` directly for the per-namespace results.
 
 The task does not repeat the inner check. If no tests reached an edit,
 review the warning and continue to verification

@@ -48,12 +48,21 @@
    :task (shell "pre-commit" "run" "--all-files")}
 
   test
-  {:doc  "Run all brick tests once in the development project"
-   :task (shell "poly" "test" ":all-bricks" "project:dev")}
+  {:doc         "Test the verification report and run all brick tests once in the development project"
+   :extra-paths ["development/src" "development/test"]
+   :requires    ([clojure.test :as t] [cljdev.verify-test])
+   :task        (do
+                  (when-not (t/successful? (t/run-tests 'cljdev.verify-test))
+                    (System/exit 1))
+                  (shell "poly" "test" ":all-bricks" "project:dev"))}
 
   verify
-  {:doc  "Fix formatting, run the commit checks and run all tests in a fresh process"
-   :task (do
-           (shell "bb code-format fix")
-           (shell "bb pre-commit")
-           (shell "bb test"))}}}
+  {:doc         "Fix formatting, run the commit checks and run all tests in a fresh process"
+   :extra-paths ["development/src"]
+   :requires    ([cljdev.verify :as verify])
+   :task        (loop [[task & remaining] ["code-format fix" "pre-commit" "test"]]
+                  (let [result (shell {:out :string :err :out :continue true} (str "bb " task))]
+                    (run! println (verify/report task result remaining))
+                    (cond
+                      (not (zero? (:exit result))) (System/exit (:exit result))
+                      (seq remaining) (recur remaining))))}}}

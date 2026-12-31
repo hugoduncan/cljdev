@@ -9,7 +9,8 @@
                      cljdev/benchmark-inventory {:local/root "components/benchmark-inventory"}
                      cljdev/benchmark-invoice   {:local/root "components/benchmark-invoice"}}}
 
-  :test {:extra-paths ["bases/cli/test"
+  :test {:extra-paths ["development/test"
+                       "bases/cli/test"
                        "components/benchmark-inventory/test"
                        "components/benchmark-invoice/test"
                        "components/checker/test"
