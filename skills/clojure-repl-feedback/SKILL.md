@@ -11,7 +11,7 @@ description: After each Clojure or Babashka code or test change, run `bb cljdev 
 - **Edit:** Save one change. Run `bb cljdev check` from the project root. Read the verdict and warnings. Only selected tests run. Confirm they exercised the intended behaviour.
 - **Finish:** Run `bb verify` from the project root. Fix failures, check each edit and repeat verification. Report what passed, failed or could not be verified.
 
-Use `cljdev check` instead if installed. `verify` is a project task, not a cljdev command. If the task is absent, follow the project's verification instructions. Run format, lint and commit checks, the full suite in a fresh process and any required builds or AOT checks.
+Use `cljdev check` instead if installed. `verify` is a project task, not a cljdev command. If the task is absent, follow the project's instructions for format, lint and commit checks, the full suite in a fresh process and any required builds or AOT checks.
 
 ## Check results
 
