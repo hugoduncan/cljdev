@@ -136,8 +136,8 @@
 
 (defn startup
   "Returns only the settings that determine whether to replace the private REPL."
-  [dir]
-  (select-keys (configuration dir) [:runtime :classpath :aliases]))
+  [config]
+  (select-keys config [:runtime :classpath :aliases]))
 
 (defn kondo-available?
   "Checks the CLI's PATH without executing clj-kondo."
@@ -154,14 +154,14 @@
     (str (.getCanonicalPath (if (.isAbsolute file) file (io/file dir path))) File/separator)))
 
 (defn- discovered
-  [dir files]
-  (let [excluded (mapv #(str (.normalize (.toPath (io/file %))) "/") (:exclude-paths (settings dir)))]
+  [exclude-paths files]
+  (let [excluded (mapv #(str (.normalize (.toPath (io/file %))) "/") exclude-paths)]
     (into [] (remove (fn [path] (some #(str/starts-with? path %) excluded)))
           (str/split files #"\u0000"))))
 
 (defn tests-outside
   "Returns the canonical paths of the test files of the project that are not in dirs."
-  [project-dir dirs bb?]
+  [project-dir dirs bb? exclude-paths]
   (let [pattern  (if bb? #"_test\.(?:cljc?|bb)$" #"_test\.cljc?$")
         prefixes (mapv #(classpath-prefix project-dir %) dirs)
         files    (git project-dir "ls-files" "--cached" "--others" "--exclude-standard" "-z")]
@@ -169,19 +169,20 @@
           (comp (filter #(re-find pattern %))
                 (map #(.getCanonicalPath (io/file project-dir %)))
                 (remove (fn [path] (some #(str/starts-with? path %) prefixes))))
-          (discovered project-dir (or files "")))))
+          (discovered exclude-paths (or files "")))))
 
 (defn source-paths
   "Returns existing tracked and non-ignored untracked Clojure files under the project root."
   [dir]
   (let [base (or (root dir) (git-root dir))
+        config (when base (settings base))
         files (when base
                 (apply git base "ls-files" "--cached" "--others" "--exclude-standard" "-z" "--"
-                       (cond-> ["*.clj" "*.cljc"] (= :bb (runtime base (settings base))) (conj "*.bb"))))]
+                       (cond-> ["*.clj" "*.cljc"] (= :bb (runtime base config)) (conj "*.bb"))))]
     (when-not files
       (throw (ex-info "Cannot list Clojure files in this Git project." {:dir dir})))
     (into #{} (comp (remove str/blank?)
                     (map #(io/file base %))
                     (filter #(.isFile ^File %))
                     (map #(.getCanonicalPath ^File %)))
-          (discovered base files))))
+          (discovered (:exclude-paths config) files))))

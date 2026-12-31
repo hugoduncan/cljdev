@@ -1,5 +1,9 @@
 # Working state
 
+Keep failed reloads in `:retry` even if there are no blocked tests. Read the
+project configuration once per command. Pass the resolved map to `project/startup`
+and pass discovery exclusions separately to the classpath warning.
+
 For [skill-use trials](../benchmarks/skill-use.md), start a fresh psi process
 for each description. Confirm the description in the child system prompt.
 Check the shell calls and verdicts, not whether the agent opened `SKILL.md`.

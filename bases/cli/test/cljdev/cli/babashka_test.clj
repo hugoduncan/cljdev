@@ -19,7 +19,8 @@
 
 (defn- with-project
   [f]
-  (let [dir (.toFile (Files/createTempDirectory "cljdev-bb" (into-array FileAttribute [])))]
+  ;; A project path can contain the name of a namespace that the CLI relocates.
+  (let [dir (.toFile (Files/createTempDirectory "cljdev.graph.project-" (into-array FileAttribute [])))]
     (try
       (is (zero? (:exit (shell/sh "git" "init" "--quiet" :dir dir))))
       (spit (io/file dir "bb.edn") "{:paths [\"src\" \"test\"]}")
@@ -265,7 +266,7 @@
   (with-project
     (fn [dir]
       (let [deps (io/file dir "deps.edn")
-            startup #(project/startup dir)]
+            startup #(project/startup (project/configuration dir))]
         (spit deps "{:paths [\"src\"]}")
         (let [initial (startup)]
           (is (= :jvm (:runtime initial)))
@@ -273,3 +274,29 @@
           (is (= initial (startup)))
           (spit deps "{:paths [\"test\"]}")
           (is (not= initial (startup))))))))
+
+(deftest untested-load-failure-test
+  ;; No blocked tests can prompt the next check to retry this namespace.
+  (with-project
+    (fn [dir]
+      (let [source (io/file dir "src/solo.bb")]
+        (spit source "(ns solo) (defn f [] (missing))")
+        (dotimes [_ 2]
+          (let [{:keys [exit text]} (main/run dir ["check"])]
+            (is (= 1 exit) text)
+            (is (str/includes? text "LOAD FAILED solo") text)))
+        (spit source "(ns solo) (defn f [] 1)")
+        (is (= 2 (:exit (main/run dir ["check"]))))
+        (is (str/includes? (command dir "check") "NOTHING CHANGED"))))))
+
+(deftest configuration-snapshot-test
+  ;; A config edit during a run must not hide the test result.
+  (with-project
+    (fn [dir]
+      (spit (io/file dir "test/edit_test.bb")
+            "(ns edit-test (:require [clojure.test :refer [deftest is]]))
+             (deftest edit (spit \"cljdev.edn\" \"{\") (is false))")
+      (let [{:keys [exit text]} (main/run dir ["test"])]
+        (is (= 1 exit) text)
+        (is (str/includes? text "edit-test/edit") text))
+      (is (= 3 (:exit (main/run dir ["test"])))))))

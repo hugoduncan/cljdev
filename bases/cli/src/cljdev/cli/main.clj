@@ -51,21 +51,21 @@
 
 (defn- outside-classpath
   "Warns about test files outside the classpath on full runs or when no tests ran."
-  [{:keys [dir bb?]} {:keys [result dirs selection]}]
+  [{:keys [dir bb?]} exclude-paths {:keys [result dirs selection]}]
   (when (or (= :all selection) (= :no-tests result))
-    (when-let [paths (seq (project/tests-outside dir dirs bb?))]
+    (when-let [paths (seq (project/tests-outside dir dirs bb? exclude-paths))]
       (str "The REPL cannot see " (count paths) " test files, such as " (first paths)
            (if bb?
              ". Add the test directories to :paths in bb.edn."
              ". Add the test directories to the :test or :dev alias in deps.edn.")))))
 
 (defn- check-with
-  [connection {:keys [all?] :as options}]
+  [connection exclude-paths {:keys [all?] :as options}]
   (try
     (let [result (checker/check connection
                                 (cond-> (assoc options :cancel-ms 2000)
                                   (not all?) (assoc :git-changed (project/git-changed (:dir connection)))))]
-      (if-let [warning (outside-classpath connection result)]
+      (if-let [warning (outside-classpath connection exclude-paths result)]
         (update result :warnings conj warning)
         result))
     (finally
@@ -78,14 +78,15 @@
     (cond
       (not root) (no-project)
       (#{:status :stop :start :restart} command)
-      (assoc (repl/manage root command (when (#{:start :restart} command) (project/startup root))
+      (assoc (repl/manage root command (when (#{:start :restart} command) (project/startup (project/configuration root)))
                           deadline nil) :exit 0)
       :else
-      (let [settings (project/startup root)]
+      (let [config (project/configuration root)
+            settings (project/startup config)]
         (loop [stuck nil]
           (let [{:keys [connection note token]} (repl/manage root :check settings deadline stuck)
                 remaining (max 1 (- deadline (System/currentTimeMillis)))
-                result (check-with connection (assoc options :timeout-ms remaining))]
+                result (check-with connection (:exclude-paths config) (assoc options :timeout-ms remaining))]
             (if (and (= :stuck (:result result)) (not stuck))
               (recur token)
               {:text (str note (render/render dir result))

@@ -84,9 +84,9 @@
   "Runs a check in the REPL and returns its result."
   [connection {:keys [timeout-ms] :as options}]
   (send-checker connection)
-  (let [form (rename (str "(binding [*print-length* nil *print-level* nil]"
-                          " (pr-str (cljdev.checker.interface/check! "
-                          (binding [*print-length* nil] (pr-str options)) ")))"))]
+  (let [form (str "(binding [*print-length* nil *print-level* nil]"
+                  " (pr-str (cljdev.injected.cljdev.checker.interface/check! "
+                  (binding [*print-length* nil] (pr-str options)) ")))")]
     ;; The checker keeps its own time limit, so silence after it is a fault.
     (edn/read-string {:default tagged-literal}
                      (edn/read-string (evaluate connection (+ timeout-ms 5000) form)))))

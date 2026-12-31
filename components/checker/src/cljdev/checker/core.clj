@@ -3,6 +3,7 @@
 
    The state atom holds, between checks:
      :files      the scan of the last check
+     :retry      namespaces not yet loaded, even if no tests depend on them
      :pending    test namespace to failed test names, :failed for namespace failures,
                  or :waiting when blocked or not run
      :last       the last result that had tests
@@ -28,10 +29,10 @@
      :tests        those of them that can have tests, in the sequence to run them
      :unreached    the changed namespaces that no tests reach
      :pinned       the changed namespaces that this process must not reload"
-  [before files paths waiting all?]
+  [before files paths waiting retry all?]
   (let [namespaces (source/namespaces files)
         existing   #(into #{} (filter namespaces) %)
-        changed    (set/union (source/defined-in before paths)
+        changed    (set/union (set retry) (source/defined-in before paths)
                               (source/defined-in files paths))
         requires   (graph/from-dependencies (update-vals namespaces :requires))
         impact     #(graph/distances requires :callers %)
@@ -136,7 +137,7 @@
                                  :everything? first?
                                  :on-load     #(swap! progress assoc :current %)})]
     (if (:failed outcome)
-      (assoc (load-failure files tests outcome) :warnings (:warnings outcome))
+      (assoc (load-failure files tests outcome) :retry (conj syms (:failed outcome)) :warnings (:warnings outcome))
       (run-tests! progress selection outcome))))
 
 (defn- unreadable
@@ -148,7 +149,7 @@
 
 (defn- run-check!
   "Does one check on the current thread. Does not change state."
-  [progress {before :files previous :last :keys [pending]} {:keys [dirs git-changed all?]}]
+  [progress {before :files previous :last :keys [pending retry]} {:keys [dirs git-changed all?]}]
   (let [first? (nil? before)
         files  (source/scan before dirs)
         git?   (and first? git-changed (not all?))
@@ -161,21 +162,22 @@
       (do
         (when first?
           (reload/init! dirs))
-        (if (and (not all?) (empty? paths) (empty? pending))
+        (if (and (not all?) (empty? paths) (empty? pending) (empty? retry))
           {:result :unchanged :last previous :files files}
           (let [baseline (if git? (source/committed-files paths) before)
-                plan (select baseline files paths pending all?)
+                plan (select baseline files paths pending retry all?)
                 _ (swap! progress assoc :phase :select :files files :selected (:tests plan))
-                [indexed narrowed] (if all?
-                                     [files (assoc plan :selection :all)]
-                                     (selection/narrow baseline files paths pending plan))]
+                [indexed narrowed] (cond
+                                     all? [files (assoc plan :selection :all)]
+                                     (seq retry) [files (assoc plan :selection :namespaces)]
+                                     :else (selection/narrow baseline files paths pending plan))]
             (assoc (load-and-test! progress first? indexed narrowed) :files indexed)))))))
 
 (defn- next-state
   "Returns the state after a check that ended with result."
   [state {:keys [result files failures blocked] :as outcome}]
   (cond-> state
-    files                      (assoc :files files)
+    files                      (assoc :files files :retry (:retry outcome))
     (= :load-failed result)    (assoc :pending (zipmap blocked (repeat :waiting)))
     (#{:tests-failed :passed :no-tests} result)
     (assoc :pending (failed-tests failures)
@@ -235,7 +237,7 @@
         result (deref outcome (max 1 wait-ms) nil)]
     (if result
       (do (swap! state #(-> % (dissoc :running) (next-state result)))
-          (dissoc result :files))
+          (dissoc result :files :retry))
       (assoc (where running) :result :timed-out))))
 
 (defn- outdated?
