@@ -86,7 +86,10 @@
           (is (= 1 exit) text)
           (is (str/includes? text "calc-test/f-test") text))
         (spit source "(ns calc)\n(defn f [] (missing))")
-        (is (str/includes? (:text (check)) "src/calc.bb:2"))
+        (let [{:keys [exit text]} (check)]
+          (is (= 1 exit) text)
+          (is (str/includes? text "LOAD FAILED calc") text)
+          (is (str/includes? text "src/calc.bb:2") text))
         (spit source "(ns calc) (defn f [] 1)")
         (is (str/includes? (:text (check)) "PASSED 2 tests"))))))
 
@@ -211,20 +214,6 @@
           (is (str/includes? text "Restarted") text)
           (is (str/includes? text "PASSED 1 test") text))
         (is (not= initial (run "status")))))))
-
-(deftest untested-load-failure-test
-  ;; No blocked tests can prompt the next check to retry this namespace.
-  (with-project
-    (fn [dir]
-      (let [source (io/file dir "src/solo.bb")]
-        (spit source "(ns solo) (defn f [] (missing))")
-        (dotimes [_ 2]
-          (let [{:keys [exit text]} (main/run dir ["check"])]
-            (is (= 1 exit) text)
-            (is (str/includes? text "LOAD FAILED solo") text)))
-        (spit source "(ns solo) (defn f [] 1)")
-        (is (= 2 (:exit (main/run dir ["check"]))))
-        (is (str/includes? (command dir "check") "NOTHING CHANGED"))))))
 
 (deftest configuration-snapshot-test
   ;; A config edit during a run must not hide the test result.

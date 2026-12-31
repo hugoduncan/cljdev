@@ -203,6 +203,16 @@
         (write! dir {"tmp/b.clj" (passing-project "tmp/b.clj")})
         (is (= [:passed 1] ((juxt :result :tests) (check!))))))))
 
+(deftest untested-load-failure-test
+  ;; Retry a failed load even without blocked tests, then clear the retry on success.
+  (with-project {"tmp/solo.clj" "(ns tmp.solo) (defn f [] (missing))"}
+    (fn [dir check!]
+      (dotimes [_ 2]
+        (is (= [:load-failed 'tmp.solo []] ((juxt :result :namespace :blocked) (check!)))))
+      (write! dir {"tmp/solo.clj" "(ns tmp.solo) (defn f [] 1)"})
+      (is (= :no-tests (:result (check!))))
+      (is (= :unchanged (:result (check!)))))))
+
 (deftest thrown-exception-test
   ;; Tests that an exception is described with the frames of the project only.
   (with-project (assoc passing-project
