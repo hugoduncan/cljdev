@@ -33,3 +33,21 @@ Times are in seconds. Cache state varied. Do not rank these runs by price.
 | S6 | A | 0 | warm | 6 | 14 | 2,258 | 76,621 | 4,170 | 0.0814 | 28.28 | 9.50 |
 
 In S4 and S5 the check ran one test in one namespace and passed. The agent did not repeat it after later edits.
+
+## Development loop comparison, 2026-12-31 UTC
+
+[Method, comparisons and caveats](../loops-2026-12-31/results.md) · [Per-run data](../loops-2026-12-31/runs.csv)
+
+All nine runs passed. Do not compare cold and warm prices. Times are in seconds.
+
+| Run | Cache | Requests | Input | Output | Cache read | Cache write | USD | Total time | Tool time |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 01A | cold | 5 | 12 | 2191 | 53314 | 16319 | 0.1361258 | 28.549 | 10.247 |
+| 02B | cold | 5 | 12 | 2132 | 53853 | 15992 | 0.1334186 | 27.758 | 10.239 |
+| 03C | warm | 5 | 12 | 1970 | 64916 | 4019 | 0.0725262 | 23.46 | 7.426 |
+| 07B | warm | 5 | 12 | 2061 | 65221 | 3825 | 0.0734372 | 26.023 | 9.052 |
+| 08C | warm | 6 | 14 | 1978 | 77415 | 3829 | 0.074244 | 24.246 | 7.51 |
+| 09A | warm | 5 | 12 | 2219 | 65149 | 4251 | 0.0787128 | 29.622 | 11.936 |
+| 13C | warm | 6 | 14 | 2126 | 77621 | 3925 | 0.0777252 | 26.591 | 8.71 |
+| 14A | warm | 5 | 12 | 1957 | 64781 | 4361 | 0.0739492 | 27.835 | 11.385 |
+| 15B | warm | 6 | 14 | 1995 | 80121 | 4206 | 0.0770102 | 29.821 | 13.393 |

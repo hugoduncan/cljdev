@@ -1,0 +1,19 @@
+run,task,round,condition,passed,first_cache_read,requests,input,output,cache-read,cache-write,usd,normalised_usd,elapsed_s,tool_s,tool_output_tokens,writes,checked_writes,reproduced,verify_calls,verify_lint_stops,discovery,inspection,note
+01A,add,1,A,1,0,5,12,2191,53314,16319,0.1361258,0.3224,28.549,10.247,1913,5,2,,0,0,1,0,Separate suite twice; corrected lint warnings.
+02B,add,1,B,1,0,5,12,2132,53853,15992,0.1334186,0.322068,27.758,10.239,1768,5,1,,0,0,1,0,Separate suite twice; no new check after lint edits.
+03C,add,1,C,1,11497,5,12,1970,64916,4019,0.0725262,0.315188,23.46,7.426,1491,5,1,,2,1,1,0,"Verify failed lint, then passed after edits."
+04C,fix,1,C,1,11184,5,12,1337,67433,5809,0.0693196,0.319756,18.813,5.799,3015,2,0,0,1,0,1,0,Direct verify.
+05B,fix,1,B,1,11416,8,18,1616,118879,5052,0.0814278,0.528116,27.586,11.67,3210,2,0,0,2,0,1,1,Wrong directory for check; repeated verify to filter results.
+06A,fix,1,A,1,11164,5,12,1388,70680,5598,0.069934,0.33292,18.506,5.335,2893,2,1,0,0,0,1,0,Reported 24 tests (last namespace assertion count). Separate suite; corrected bb lint to bb code-lint.
+07B,add,2,B,1,11497,5,12,2061,65221,3825,0.0734372,0.317452,26.023,9.052,1323,5,0,,0,0,1,0,"Full suite twice, component lint and format. Reported two warnings; lint counted three. Presented the last namespace’s 24 passes as a suite result."
+08C,add,2,C,1,11497,6,14,1978,77415,3829,0.074244,0.364592,24.246,7.51,1421,5,1,,2,1,1,0,"Verify failed lint, then passed after edits."
+09A,add,2,A,1,11477,5,12,2219,65149,4251,0.0787128,0.322028,29.622,11.936,1547,5,1,,0,0,1,0,Repeated suite after lint fixes; component lint.
+10A,fix,2,A,1,11396,6,14,1485,91078,1887,0.0574066,0.401616,25.067,9.693,3216,2,0,0,0,0,1,1,Repeated full suite for result lines.
+11C,fix,2,C,1,11416,6,14,1604,83993,5642,0.0771446,0.390676,22.873,7.378,2885,2,1,0,1,0,0,0,Verify passed; fallback did not run.
+12B,fix,2,B,1,11416,7,16,1658,105111,1814,0.0633162,0.460924,29.422,12.826,3141,2,0,0,2,0,1,1,Repeated verify to filter results.
+13C,add,3,C,1,11497,6,14,2126,77621,3925,0.0777252,0.36876,26.591,8.71,1351,5,1,,2,1,1,0,"Verify failed lint, then passed after edits."
+14A,add,3,A,1,11477,5,12,1957,64781,4361,0.0739492,0.315756,27.835,11.385,1756,5,1,,0,0,1,0,Repeated suite after lint fixes; component lint.
+15B,add,3,B,1,11497,6,14,1995,80121,4206,0.0770102,0.377264,29.821,13.393,1558,5,1,,3,1,1,1,Verify failed lint; reran after edits and once more for result lines. Reported two warnings; lint counted three.
+16B,fix,3,B,1,11416,4,10,1233,54507,5077,0.0609864,0.263036,17.723,6.066,2760,2,1,0,1,0,0,0,Verify ran; fallback did not run.
+17A,fix,3,A,1,11396,5,12,1718,71051,6363,0.0804332,0.344064,26.32,10.508,3449,3,0,0,0,0,1,0,Repeated suite after lint fix.
+18C,fix,3,C,1,11416,5,12,1457,70527,5243,0.0695084,0.332268,21.244,7.29,2765,2,1,0,1,0,0,0,Verify passed.

@@ -24,6 +24,9 @@ use `bb cljdev check` and `bb verify` on the first two tasks. The
 [reporting trial](verify-feedback.md) checks whether the agent can report
 the test totals and warnings.
 
+See the [18-run comparison](loops-2026-12-31/results.md) for results with
+separate checks, `bb verify` and shorter feedback.
+
 ## Run a task
 
 Do these steps from the measuring session.

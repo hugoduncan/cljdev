@@ -1,8 +1,9 @@
 # Working state
 
 [Development loop experiment](../benchmarks/loops-2026-12-31/plan.md):
-apply the [cache amendment](../benchmarks/loops-2026-12-31/amendment.md). Record deviations separately
-and preserve the original agent measurements.
+[18 runs](../benchmarks/loops-2026-12-31/results.md) passed. C reduced median
+tool time, not consistently price. No fix run reproduced the failing test
+before editing. Raw records: `~/.local/state/cljdev/loops.DB8VKH/`.
 
 [CLJDEV-D35](../systura/decisions/cljdev/decisions/CLJDEV-D35-report-what-to-do-after-a-check.md):
 Give next steps with the verdict. Feedback guidelines for `bb verify` do not
