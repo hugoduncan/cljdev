@@ -97,7 +97,7 @@
   (concat [(str "CANNOT CHECK the changed files, because " current
                 " from an earlier check does not end")]
           (mapv #(str "    at " %) stack)
-          ["Restart the REPL, then run the check again."]))
+          ["Run cljdev restart, then repeat the command."]))
 
 (defn- result-lines
   [dir {:keys [result errors path line message blocked failures
@@ -137,11 +137,26 @@
                           (indented "" message)
                           (mapv #(str "    at " %) stack))))
 
+(defn- next-step
+  [{:keys [result selection unreached]}]
+  (case result
+    :unchanged    "No tests ran this time. Run a focused test to verify the change."
+    :no-tests     (if (= :all selection)
+                    "Check the test directories and classpath settings with cljdev config."
+                    "Run or add a focused test for the change.")
+    :passed       (when (seq unreached) "Run or add a focused test for the untested changes.")
+    :tests-failed "Fix the failure and repeat the command."
+    :unreadable   "Fix the syntax and repeat the command."
+    :load-failed  "Fix the load error and repeat the command."
+    :error        "Run cljdev status for the REPL log path."
+    nil))
+
 (defn render
   "Returns the text for the result of a check, with paths relative to dir."
   [dir {:keys [warnings] :as outcome}]
   (str/join "\n" (concat (result-lines dir outcome)
-                         (mapv #(str "Warning: " %) (distinct warnings)))))
+                         (mapv #(str "Warning: " %) (distinct warnings))
+                         (when-let [step (next-step outcome)] [step]))))
 
 (defn exit-code
   "Returns the exit code of the command for the result of a check."

@@ -98,7 +98,9 @@
         (catch Exception e
           (if (or (:timeout? (ex-data e))
                   (and (instance? java.net.SocketTimeoutException e) (>= (time/now) deadline)))
-            {:text (str "TIMED OUT waiting for the REPL. " (ex-message e)) :exit 1}
+            {:text (str "TIMED OUT waiting for the REPL. " (ex-message e)
+                        "\nRepeat the command with a longer --timeout in seconds.")
+             :exit 1}
             (throw e)))))))
 
 (defn check

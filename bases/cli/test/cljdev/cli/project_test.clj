@@ -71,6 +71,7 @@
       (let [{:keys [text exit]} (main/check dir 0)]
         (is (= 1 exit) text)
         (is (str/includes? text "TIMED OUT") text)
+        (is (str/includes? text "--timeout") text)
         (is (= "STOPPED" (command dir "status")))))))
 
 (deftest runtime-test

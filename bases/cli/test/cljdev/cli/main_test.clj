@@ -92,7 +92,8 @@
       (is (= ["FAILED 1 failure, 1 test in 1 namespace ran"
               "a.b-test/t7  test/a/b_test.clj:7"
               "  expected: (= 1 (f))"
-              "  actual:   2"]
+              "  actual:   2"
+              "Fix the failure and repeat the command."]
              (str/split-lines (render/render "/p" result))))
       (is (= 1 (render/exit-code result)))))
   (testing "many failures are cut"
@@ -102,6 +103,22 @@
       (is (re-find #"and 83 more failures in a.b-test/t7, " text))))
   (testing "no tests is not a pass"
     (is (= 2 (render/exit-code {:result :no-tests})))))
+
+(deftest check-guidance-test
+  ;; The next action depends on why the change is not verified.
+  (doseq [[outcome guidance]
+          [[{:result :no-tests :changed '[app]} "focused test"]
+           [{:result :no-tests :selection :all} "classpath settings"]
+           [{:result :unchanged :last {:result :passed :tests 1 :test-namespaces 1}}
+            "No tests ran this time"]
+           [{:result :passed :tests 1 :test-namespaces 1 :reloaded 1 :unreached '[app]}
+            "focused test"]
+           [{:result :unreadable :errors []} "Fix the syntax"]
+           [{:result :load-failed :namespace 'app} "Fix the load error"]
+           [{:result :stuck :current 'app} "cljdev restart"]
+           [{:result :error :message "oops"} "cljdev status"]]]
+    (let [text (render/render "/p" outcome)]
+      (is (str/includes? text guidance) text))))
 
 (deftest stuck-repl-test
   ;; A delayed retry cannot replace a different process or start a stopped one.

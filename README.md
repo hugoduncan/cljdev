@@ -70,6 +70,7 @@ FAILED 1 failure, 1 test in 1 namespace (var selection) ran
 my.app.core-test/total-test  test/my/app/core_test.clj:6
   expected: (= 5 (total [2 3]))
   actual:   (not (= 5 6))
+Fix the failure and repeat the command.
 ```
 
 Fix the failure, save and run `bb cljdev check` again.
