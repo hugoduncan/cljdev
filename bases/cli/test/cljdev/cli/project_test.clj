@@ -97,3 +97,17 @@
                                          {:aliases {:test {} :dev {} :build {}}})]
     (is (= [:dev :test] (:aliases config)))
     (is (= (project/startup config) (project/startup (dissoc config :exclude-paths))))))
+
+(deftest bb-startup-test
+  ;; Compare the actual startup inputs, not file contents or discovery options.
+  (with-files {"bb.edn" "{:paths [\"src\" \"test\"]}"}
+    (fn [dir]
+      (let [bb (io/file dir "bb.edn")
+            startup #(project/startup (project/configuration dir))
+            initial (startup)]
+        (spit bb ";; comment\n{:paths [\"src\", \"test\"] :tasks {hello #(prn %)}}")
+        (is (= initial (startup)))
+        (spit (io/file dir "cljdev.edn") "{:exclude-paths [\"corpus\"]}")
+        (is (= initial (startup)))
+        (spit bb "{:paths [\"src\" \"extra\"]}")
+        (is (not= initial (startup)))))))

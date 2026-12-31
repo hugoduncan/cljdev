@@ -92,31 +92,29 @@
         (spit source "(ns calc) (defn f [] 1)")
         (is (str/includes? (:text (check)) "PASSED 2 tests"))))))
 
-(deftest babashka-classpath-test
-  ;; Report missing bb test paths rather than treating them as a successful check.
+(deftest classpath-restart-test
+  ;; Adding a missing test directory must restart the REPL and run the test.
   (with-project
     (fn [dir]
       (spit (io/file dir "src/calc.bb") "(ns calc) (defn f [] 1)")
-      (spit (io/file dir "calc_test.bb") "(ns calc-test)")
+      (io/make-parents dir "extra/calc_test.bb")
+      (spit (io/file dir "extra/calc_test.bb")
+            "(ns calc-test (:require [clojure.test :refer [deftest is]] [calc :as c]))
+             (deftest example (is (= 1 (c/f))))")
       (let [{:keys [exit text]} (main/run dir ["check" "--timeout" "5"])]
         (is (= 2 exit) text)
-        (is (str/includes? text "calc_test.bb") text)
+        (is (str/includes? text "extra/calc_test.bb") text)
         (is (str/includes? text "bb.edn") text))
       (let [{:keys [exit text]} (main/run dir ["test"])]
         (is (= 2 exit) text)
         (is (str/includes? text "NO TESTS FOUND") text))
-      ;; An exclusion affects discovery but must not hide a real classpath test.
-      (spit (io/file dir "cljdev.edn") "{:exclude-paths [\"test\" \"corpus/\"]}")
-      (io/make-parents dir "corpus/example_test.bb")
-      (spit (io/file dir "corpus/example_test.bb") "(ns broken")
-      (spit (io/file dir "test/visible_test.bb")
-            "(ns visible-test (:require [clojure.test :refer [deftest is]]))
-             (deftest visible (is true))")
-      (let [{:keys [exit text]} (main/run dir ["test"])]
-        (is (= 0 exit) text)
-        (is (str/includes? text "PASSED 1 test") text)
-        (is (str/includes? text "calc_test.bb") text)
-        (is (str/includes? text "cannot see 1 test") text)))))
+      (let [initial (command dir "status")]
+        (spit (io/file dir "bb.edn") "{:paths [\"src\" \"extra\"]}")
+        (let [text (command dir "test")]
+          (is (str/includes? text "Restarted") text)
+          (is (str/includes? text "PASSED 1 test") text)
+          (is (not (str/includes? text "extra/calc_test.bb")) text))
+        (is (not= initial (command dir "status")))))))
 
 (deftest empty-classpath-test
   ;; An empty Babashka classpath must not cause a scan of the entire repository.
@@ -149,37 +147,24 @@
         (is (str/includes? (run "status") "STOPPED"))
         (is (= "12345\n" (slurp port)))))))
 
-(deftest classpath-restart-test
-  ;; Only changes to startup inputs should discard the old scan and classpath.
-  (with-project
-    (fn [dir]
-      (let [bb (io/file dir "bb.edn")
-            run #(command dir %)
-            initial (run "start")]
-        (spit bb ";; comment\n{:paths [\"src\", \"test\"] :tasks {hello #(prn %)}}")
-        (is (= initial (run "start")))
-        (spit (io/file dir "cljdev.edn") "{:exclude-paths [\"corpus\"]}")
-        (is (= initial (run "start")))
-        (let [suite (io/file dir "extra/app_test.bb")]
-          (io/make-parents suite)
-          (spit suite "(ns app-test (:require [clojure.test :refer [deftest is]]))
-                       (deftest example (is true))"))
-        (spit bb "{:paths [\"src\" \"extra\"]}")
-        (let [text (command dir "test")]
-          (is (str/includes? text "Restarted") text)
-          (is (str/includes? text "PASSED 1 test") text))
-        (is (not= initial (run "status")))))))
-
 (deftest configuration-snapshot-test
   ;; A config edit during a run must not hide the test result.
   (with-project
     (fn [dir]
+      ;; Discovery uses the initial exclusions, but execution must still see test/.
+      (spit (io/file dir "cljdev.edn") "{:exclude-paths [\"test\" \"corpus/\"]}")
+      (io/make-parents dir "corpus/example_test.bb")
+      (spit (io/file dir "corpus/example_test.bb") "(ns broken")
+      (io/make-parents dir "corpus-other/real_test.bb")
+      (spit (io/file dir "corpus-other/real_test.bb") "(ns real-test)")
       (spit (io/file dir "test/edit_test.bb")
             "(ns edit-test (:require [clojure.test :refer [deftest is]]))
              (deftest edit (spit \"cljdev.edn\" \"{\") (is false))")
       (let [{:keys [exit text]} (main/run dir ["test"])]
         (is (= 1 exit) text)
-        (is (str/includes? text "edit-test/edit") text))
+        (is (str/includes? text "edit-test/edit") text)
+        (is (str/includes? text "corpus-other/real_test.bb") text)
+        (is (str/includes? text "cannot see 1 test") text))
       (is (= 3 (:exit (main/run dir ["test"]))))
       (is (str/includes? (command dir "status") "RUNNING bb"))
       (is (= "STOPPED" (command dir "stop"))))))
