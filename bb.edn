@@ -49,4 +49,11 @@
 
   test
   {:doc  "Run all brick tests once in the development project"
-   :task (shell "poly" "test" ":all-bricks" "project:dev")}}}
+   :task (shell "poly" "test" ":all-bricks" "project:dev")}
+
+  verify
+  {:doc  "Fix formatting, run the commit checks and run all tests in a fresh process"
+   :task (do
+           (shell "bb code-format fix")
+           (shell "bb pre-commit")
+           (shell "bb test"))}}}

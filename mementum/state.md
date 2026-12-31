@@ -2,7 +2,9 @@
 
 [CLJDEV-D34](../systura/decisions/cljdev/decisions/CLJDEV-D34-let-the-project-define-bb-verify.md):
 The consuming project defines `bb verify` for the outer loop. This is a task
-convention, not a cljdev command or a `cljdev.edn` option.
+convention, not a cljdev command or a `cljdev.edn` option. Here `bb verify`
+runs `bb code-format fix`, `bb pre-commit` and `bb test` in order. Do not
+call it from a hook: it already runs the hooks.
 
 [CLJDEV-D33](../systura/decisions/cljdev/decisions/CLJDEV-D33-test-decisions-without-starting-a-project.md):
 Use `checker.core-test`, `selection-test` and `test-run-test` for decisions
