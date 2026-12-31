@@ -91,6 +91,28 @@ It respects `:clj-reload/no-reload`, `:clj-reload/no-unload` and
 and `after-ns-reload` hooks if you define them. cljdev uses its own copy of
 clj-reload, so options you pass to `clj-reload.core/init` do not apply to it.
 
+## Verify before a commit
+
+When the change is ready, run `bb verify` from the project root. Your
+project defines this task, not cljdev. If the task is absent, follow your
+project's verification instructions.
+
+To adopt the convention, add `verify` to `:tasks` in `bb.edn`. For example,
+if your project already has `lint` and `test` tasks:
+
+```clojure
+verify
+{:doc  "Check that the project is ready to commit"
+ :task (do
+         (shell "bb lint")
+         (shell "bb test"))}
+```
+
+Use your project's commands for formatting, lint, the full test suite in a
+fresh process and any required builds. Report failures and exit with a
+non-zero status if any check fails. Do not commit. The task can also run
+in CI without cljdev.
+
 ## Manage the cljdev REPL
 
 `check` and `test` start the private REPL when needed. They restart it if the

@@ -1,30 +1,27 @@
 ---
 name: clojure-repl-feedback
-description: After each Clojure or Babashka code or test change, run `bb cljdev check` from the project root before the full test suite. Use `cljdev check` if installed instead. For a failing test, run the check before and after the fix.
+description: After each Clojure or Babashka code or test change, run `bb cljdev check` from the project root (or `cljdev check` if installed). For a failing test, run the check before and after the fix. Finish with `bb verify` if the project defines it, otherwise run the project's full checks.
 ---
 
 # Clojure REPL Feedback
 
-## Inner loop
+## Development loop
 
-1. Save one change. For a bug, start with a failing test when practical.
-2. From the project root, run `bb cljdev check` (project task) or `cljdev check` (installed command). It reloads changes and runs relevant tests in the project REPL.
-3. Read the verdict and warnings. Fix failures and repeat. Confirm the tests exercised the intended behaviour.
+- **Bug:** Start with a failing test when practical. Run `bb cljdev check` before the fix and confirm the failure.
+- **Edit:** Save one change. Run `bb cljdev check` from the project root. Read the verdict and warnings. Only selected tests run. Confirm they exercised the intended behaviour.
+- **Finish:** Run `bb verify` from the project root. Fix failures, check each edit and repeat verification. Report what passed, failed or could not be verified.
 
-For Babashka projects, put source and test directories in `:paths` in `bb.edn`. The same command checks `.bb`, `.clj` and `.cljc` namespaces. If both `deps.edn` and `bb.edn` exist, startup defaults to JVM Clojure. For a Babashka library, keep `deps.edn` and set `:runtime :bb` in the project’s `cljdev.edn`.
+Use `cljdev check` instead if installed. `verify` is a project task, not a cljdev command. If the task is absent, follow the project's verification instructions. Run format, lint and commit checks, the full suite in a fresh process and any required builds or AOT checks.
 
-`check` and `test` share a private REPL. Use `bb cljdev status` to see its PID and log path. Use `bb cljdev restart` to discard state or `bb cljdev stop` to release it. Leave the developer’s REPL alone.
+## Check results
 
-`NOTHING CHANGED` and `NO TESTS REACHED` don't verify the change. Run or add a focused test. For `TIMED OUT`, rerun the command to wait.
+- `NOTHING CHANGED` or `NO TESTS REACHED`: no test verified the edit. Run or add a focused test.
+- `TIMED OUT`: repeat the command to wait for the result.
+- A pass can miss dynamic calls. Even `bb cljdev test`, which runs all tests on the private REPL classpath, does not replace a fresh process.
 
-Run `bb cljdev test` to run all project tests on the REPL classpath, even without an edit. This does not replace the fresh-process run.
+## Other commands
 
-Run `bb cljdev test-gaps NAMESPACE` to find public functions without a direct test.
+- `bb cljdev test-gaps NAMESPACE` finds public functions without a direct test.
+- `bb cljdev status` shows the private REPL's PID and log path. Use `bb cljdev restart` to discard state or `bb cljdev stop` to release it. Leave the developer's REPL alone.
 
-If `cljdev` is unavailable or you need to run a specific test, see [Focused checks and fallback](references/focused-checks-and-fallback.md).
-
-Only for setup: [Install cljdev as a project-local bb task](references/install-bb-task.md).
-
-## Outer loop
-
-When the task looks complete, verify the saved files with the project's format, lint and commit checks and its full test suite in a fresh process. Run required builds or AOT checks. Static references can miss dynamic calls; an inner pass never replaces this gate. Report what passed, failed or could not be verified.
+See [Focused checks and fallback](references/focused-checks-and-fallback.md) for a specific test or when cljdev is unavailable. For setup and Babashka runtime selection, see [Install the project task](references/install-bb-task.md).

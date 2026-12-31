@@ -1,7 +1,8 @@
 # Development loops
 
-cljdev supports two loops. This document defines what we want from them. It does not
-say how to implement them. Only the inner loop is built.
+Run `bb cljdev check` after each edit. Run `bb verify` when the task looks
+complete. The project defines `verify`, not cljdev
+([CLJDEV-D34](../systura/decisions/cljdev/decisions/CLJDEV-D34-let-the-project-define-bb-verify.md)).
 
 Both loops serve the same goal: when a loop completes, the agent can take its next step
 without another request. Each request sends the prompt again, so follow-up requests are
@@ -67,41 +68,41 @@ because only the agent knows whether the task is finished.
 
 ## Outer loop
 
-Pre-commit checks must block a commit if the outer loop fails
+The project chooses the checks and their order. Run `bb verify` from the
+project root without arguments. A zero exit status means all checks passed.
+If the project does not define `verify`, use its documented checks instead.
+
+In this repository `bb verify` stops at the first failed step:
+
+1. `bb code-format fix` fixes formatting. The linter can only report problems
+   ([CLJDEV-D8](../systura/decisions/cljdev/decisions/CLJDEV-D8-fix-formatting-and-lint-in-the-outer-loop.md)).
+2. `bb pre-commit` runs the hooks on all tracked files. If a hook changes a
+   file, review the change and repeat verification.
+3. `bb test` runs all brick tests in a fresh process.
+
+The task does not repeat the inner check. If no tests reached an edit,
+review the warning and continue to verification
+([CLJDEV-D9](../systura/decisions/cljdev/decisions/CLJDEV-D9-warn-when-no-tests-reach-a-change.md)).
+
+The hooks do not yet enforce the full suite at commit time
 ([CLJDEV-D18](../systura/decisions/cljdev/decisions/CLJDEV-D18-enforce-the-outer-loop-with-pre-commit-checks.md)).
-The agent can also run the loop before attempting a commit. It stops at the first failure:
-
-1. An inner check, so that a simple failure is found early
-2. Format, lint and other file checks, with automatic fixes
-3. All the tests, in a fresh process
-
-A small task can then need only an edit and one outer run.
-
-- **Fixes:** the outer loop fixes the formatting and lint problems that a tool can fix,
-  and lists the files that it changed. Lint problems that remain are a failure
-  ([CLJDEV-D8](../systura/decisions/cljdev/decisions/CLJDEV-D8-fix-formatting-and-lint-in-the-outer-loop.md)).
-- **No tests reached:** the outer loop warns and continues
-  ([CLJDEV-D9](../systura/decisions/cljdev/decisions/CLJDEV-D9-warn-when-no-tests-reach-a-change.md)).
+Do not call `bb verify` from a hook that it runs.
 
 ### On completion
 
-The agent can commit without a rejection from the commit hooks, or it has a specific
-failure to take back to the inner loop.
-
-The outer loop ends at "ready to commit". Commit, push and CI are outside it.
+The agent can report that the project checks passed or identify a failure
+to fix. The task does not commit, push or start CI.
 
 ## How the loops connect
 
-- **Same form:** the outer loop reports a failure in the same form as the inner loop.
-- **Shared failures:** tests that fail in the outer loop join the tests that the next
-  inner check runs. The agent can fix them without another outer run.
-- **Disagreement:** if a test passes in the inner loop and fails in the outer loop on
-  the same files, the result says so. The cause is then probably stale state, a test
-  that depends on order, or a flaky test, and not the last edit.
+After a failure, fix the cause, run the inner check and repeat verification.
+The convention does not send failed tests back to cljdev or compare the
+two runs. If the same test passes in the REPL and fails in a fresh process
+on the same files, check for retained state, test order or a flaky test.
 
 ## What neither loop does
 
-- Edit code to fix a failure, other than the automatic format and lint fixes
+- Edit code to fix a failure, except for automatic file fixes
 - Commit
 - Decide whether the tests are good enough. A pass means that nothing that ran failed,
   not that the task is correct
