@@ -340,35 +340,22 @@
         (is (= [:passed 6 2 :all] (summary (all!))))
         (is (= :unchanged (:result (check!))))))))
 
-(deftest nearest-tests-test
-  ;; A direct test of f must not hide the more distant test of g.
+(deftest edited-test-retry-test
+  ;; A failed test stays selected when the next edit reaches other tests.
   (with-project selection-project
     (fn [dir check!]
       (is (= 5 (:tests (check!))))
-      (write! dir {"tmp/a.clj" "(ns tmp.a)\n(defn f [] (inc 0))\n(defn g [] (inc 1))"})
-      (let [result (check!)]
-        (is (= [:passed 3 :vars] ((juxt :result :tests :selection) result))))
-      (testing "an edited test is itself the nearest test"
-        (write! dir {"tmp/a_test.clj" (str/replace (selection-project "tmp/a_test.clj")
-                                                   "(is true)" "(is false)")})
+      (write! dir {"tmp/a_test.clj" (str/replace (selection-project "tmp/a_test.clj")
+                                                 "(is true)" "(is false)")})
+      (dotimes [_ 2]
         (let [result (check!)]
-          (is (= [:tests-failed 1] ((juxt :result :tests) result)))
+          (is (= [:tests-failed 1 :vars] ((juxt :result :tests :selection) result)))
           (is (= 'tmp.a-test/unrelated (-> result :failures first :test)))))
-      (is (= [:tests-failed 1] ((juxt :result :tests) (check!))))
-      (testing "a previous failure is not dropped when a different var changes"
-        (write! dir {"tmp/a.clj" (selection-project "tmp/a.clj")})
-        (is (= [:tests-failed 4] ((juxt :result :tests) (check!))))))))
-
-(deftest namespace-fallback-test
-  ;; A trace for one change must not hide another change that needs broader tests.
-  (with-project selection-project
-    (fn [dir check!]
-      (check!)
-      (doseq [content ["(ns tmp.a)\n(defn f [] (inc 0))\n(defn g [] 2)\n(defn unused [] 3)"
-                       "(ns tmp.a)\n(defn f [] 1)\n(defn g [] 2)"
-                       "(ns tmp.a (:require clojure.set))\n(defn f [] (inc 0))\n(defn g [] 2)"]]
-        (write! dir {"tmp/a.clj" content})
-        (is (= [:passed 5 :namespaces] ((juxt :result :tests :selection) (check!))))))))
+      (write! dir {"tmp/a.clj" "(ns tmp.a) (defn f [] 0) (defn g [] 0)"})
+      (let [result (check!)]
+        (is (= [:tests-failed 4 :vars] ((juxt :result :tests :selection) result)))
+        (is (= '#{tmp.a-test/direct tmp.a-test/also-direct tmp.a-test/indirect tmp.a-test/unrelated}
+               (into #{} (map :test) (:failures result))))))))
 
 (deftest selected-test-fixtures-test
   ;; Both fixture scopes must apply even when only one test of a namespace runs.

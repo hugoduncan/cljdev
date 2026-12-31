@@ -61,9 +61,8 @@
            :tests (filterv #(or (contains? pending %) (chosen %)) tests))))
 
 (defn- select-vars
-  [indexed roots {:keys [tests] :as plan} pending]
-  (let [index (graph/from-files indexed)
-        hits (mapv #(nearest-tests index %) roots)]
+  [index roots {:keys [tests] :as plan} pending]
+  (let [hits (mapv #(nearest-tests index %) roots)]
     (when (every? seq hits)
       (let [chosen (reduce (fn [m test-name]
                              (update m (symbol (namespace test-name)) (fnil conj #{})
@@ -89,5 +88,6 @@
   (or (when (and (empty? paths) (seq (:tests plan)))
         (quick-plan plan {} pending))
       (when indexed
-        (select-vars (select-keys indexed (:paths request)) (:roots request) plan pending))
+        (select-vars (graph/from-files (select-keys indexed (:paths request)))
+                     (:roots request) plan pending))
       (assoc plan :selection :namespaces)))
