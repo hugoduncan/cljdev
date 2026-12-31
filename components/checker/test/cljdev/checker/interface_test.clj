@@ -46,7 +46,9 @@
       (finally
         (let [{:keys [thread progress]} (:running @state)]
           (when thread
-            (.join ^Thread thread))
+            (.join ^Thread thread 10000)
+            (when (.isAlive ^Thread thread)
+              (throw (ex-info "Checker still running; left its project intact" {:dir dir}))))
           ;; A timed-out check can have loaded files not yet in the last completed scan.
           (doseq [scan [(:files @state) (when progress (:files @progress))]
                   sym (keys (source/namespaces scan))
@@ -356,6 +358,17 @@
         (is (= [:tests-failed 4 :vars] ((juxt :result :tests :selection) result)))
         (is (= '#{tmp.a-test/direct tmp.a-test/also-direct tmp.a-test/indirect tmp.a-test/unrelated}
                (into #{} (map :test) (:failures result))))))))
+
+(deftest namespace-fallback-test
+  ;; Execute the full namespace when only part of an edit can be traced.
+  (with-project selection-project
+    (fn [dir check!]
+      (check!)
+      (doseq [content ["(ns tmp.a) (defn f [] (inc 0)) (defn g [] 2) (defn unused [] 3)"
+                       (selection-project "tmp/a.clj")
+                       "(ns tmp.a (:require clojure.set)) (defn f [] (inc 0)) (defn g [] 2)"]]
+        (write! dir {"tmp/a.clj" content})
+        (is (= [:passed 5 :namespaces] ((juxt :result :tests :selection) (check!))) content)))))
 
 (deftest selected-test-fixtures-test
   ;; Both fixture scopes must apply even when only one test of a namespace runs.
