@@ -285,6 +285,14 @@
           nil)
       (assoc (where running) :result :stuck))))
 
+(defn- check-action
+  [running stale? all?]
+  (cond
+    (not running) :start
+    stale? :cancel
+    (and all? (not (:all? running))) :finish-selective
+    :else :await))
+
 (defn check!
   "Checks the project once.
    Returns a map of plain data with :result and the details of that result.
@@ -303,15 +311,17 @@
     (let [start     (System/nanoTime)
           remaining #(- timeout-ms (quot (- (System/nanoTime) start) 1000000))
           running   (:running @state)
-          stuck     (when (and running
-                               (or (:cancelled? @(:progress running))
-                                   (outdated? running options)))
-                      (cancel! state (min (remaining) (or cancel-ms timeout-ms))))
-          ;; Finish an earlier selective check, but never return it as a full run.
-          previous  (when (and (not stuck) (:running @state) all? (not (:all? running)))
-                      (await-check! state (remaining)))]
-      (when-not (:running @state)
-        (start-check! state options))
-      (-> (or stuck (when (= :timed-out (:result previous)) previous)
-              (await-check! state (remaining)))
-          (assoc :timeout-ms timeout-ms :dirs (:dirs options))))))
+          stale?    (and running (or (:cancelled? @(:progress running))
+                                     (outdated? running options)))
+          start!    (fn []
+                      (start-check! state options)
+                      (await-check! state (remaining)))
+          result    (case (check-action running stale? all?)
+                      :start (start!)
+                      :await (await-check! state (remaining))
+                      :cancel (or (cancel! state (min (remaining) (or cancel-ms timeout-ms)))
+                                  (start!))
+                      :finish-selective
+                      (let [previous (await-check! state (remaining))]
+                        (if (= :timed-out (:result previous)) previous (start!))))]
+      (assoc result :timeout-ms timeout-ms :dirs (:dirs options)))))

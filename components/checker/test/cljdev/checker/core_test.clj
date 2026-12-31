@@ -37,3 +37,14 @@
     (is (= :none (source nil {:git? true :all? true})))
     (is (= :scan (source {} {:git? true})))
     (is (= :supplied (source nil {:git? true :git-changed #{}})))))
+
+(deftest check-action-test
+  ;; Never serve a stale result or return a selective result for a full run.
+  (let [action #'core/check-action]
+    (is (= :start (action nil false true)))
+    (is (= :await (action {} false false)))
+    (is (= :await (action {:all? true} false true)))
+    (is (= :await (action {:all? true} false false)))
+    (is (= :finish-selective (action {} false true)))
+    (is (= :cancel (action {} true true)))
+    (is (= :cancel (action {:all? true} true false)))))
