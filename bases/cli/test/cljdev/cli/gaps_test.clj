@@ -58,3 +58,45 @@
       (is (= {:total 8 :direct 2 :indirect {}
               :missing '#{app/target app/through app/hidden app/nested app/local app/literal}}
              (gaps/report paths 'app))))))
+
+(def ^:private bb-library
+  {"bb.edn" "{:paths [\"src\" \"test\"]}"
+   "src/lib.bb" "(ns lib) (defn f [] 1)"
+   "test/lib_test.bb" "(ns lib-test (:require [clojure.test :refer [deftest is]] [lib :as lib]))
+                       (deftest example (is (= 1 (lib/f))))"})
+
+(deftest bb-discovery-test
+  ;; Discover .bb files only for the Babashka runtime, without starting a REPL.
+  (with-files bb-library
+    (fn [dir]
+      (git! dir "init" "--quiet")
+      (let [report #(main/run dir ["test-gaps" "lib"])]
+        (let [{:keys [exit text]} (report)]
+          (is (zero? exit) text)
+          (is (str/includes? text "1 directly tested") text))
+        (spit (io/file dir "deps.edn") "{}")
+        (is (= 3 (:exit (report))))
+        (spit (io/file dir "cljdev.edn") "{:runtime :bb}")
+        (let [{:keys [exit text]} (report)]
+          (is (zero? exit) text)
+          (is (str/includes? text "1 directly tested") text))
+        (is (= "STOPPED" (:text (main/run dir ["status"]))))))))
+
+(deftest discovery-exclusions-test
+  ;; Exclude broken fixtures and tests from analysis, not similarly named directories.
+  (with-files (assoc bb-library
+                     "corpus/example_test.bb" "(ns broken"
+                     "corpus-other/real_test.bb" "(ns real-test (:require [lib :as lib]
+                                                                        [clojure.test :refer [deftest]]))
+                                                 (deftest real (lib/f))"
+                     "cljdev.edn" "{:exclude-paths [\"corpus/\" \"test\"]}")
+    (fn [dir]
+      (git! dir "init" "--quiet")
+      (let [report #(main/run dir ["test-gaps" "lib"])]
+        (let [{:keys [exit text]} (report)]
+          (is (zero? exit) text)
+          (is (str/includes? text "1 directly tested") text))
+        (io/delete-file (io/file dir "corpus-other/real_test.bb"))
+        (let [{:keys [exit text]} (report)]
+          (is (zero? exit) text)
+          (is (str/includes? text "0 directly tested") text))))))

@@ -40,10 +40,6 @@
               "(ns calc-test (:require [clojure.test :refer [deftest is]] [calc :as c]))
                (deftest f-test (is (= 1 (c/f))))
                (deftest runtime (is (System/getProperty \"babashka.version\")))")
-        (testing "test-gaps sees both .bb files without starting a REPL"
-          (let [{:keys [exit text]} (main/run dir ["test-gaps" "calc"])]
-            (is (= 0 exit) text)
-            (is (str/includes? text "1 directly tested") text)))
         (testing "a bb.edn alone starts a Babashka REPL"
           (let [{:keys [exit text]} (check)]
             (is (= 0 exit) text)
@@ -79,7 +75,10 @@
                (deftest f-test (is (= 1 (c/f))))")
         (spit (io/file dir "test/other_test.clj")
               "(ns other-test (:require [clojure.test :refer [deftest is]] [calc :as c]))
-               (deftest positive (is (pos? (c/f))))")
+               (deftest positive (is (pos? (c/f))) (is (System/getProperty \"babashka.version\")))")
+        ;; A library with both manifests must use the configured reader features.
+        (spit (io/file dir "deps.edn") "{:paths [\"src\" \"test\"]}")
+        (spit (io/file dir "cljdev.edn") "{:runtime :bb}")
         (commit-baseline! dir)
         (spit source "(ns calc) (defn f [] 2)")
         (let [{:keys [exit text]} (check)]
@@ -106,13 +105,18 @@
       (let [{:keys [exit text]} (main/run dir ["test"])]
         (is (= 2 exit) text)
         (is (str/includes? text "NO TESTS FOUND") text))
+      ;; An exclusion affects discovery but must not hide a real classpath test.
+      (spit (io/file dir "cljdev.edn") "{:exclude-paths [\"test\" \"corpus/\"]}")
+      (io/make-parents dir "corpus/example_test.bb")
+      (spit (io/file dir "corpus/example_test.bb") "(ns broken")
       (spit (io/file dir "test/visible_test.bb")
             "(ns visible-test (:require [clojure.test :refer [deftest is]]))
              (deftest visible (is true))")
       (let [{:keys [exit text]} (main/run dir ["test"])]
         (is (= 0 exit) text)
         (is (str/includes? text "PASSED 1 test") text)
-        (is (str/includes? text "calc_test.bb") text)))))
+        (is (str/includes? text "calc_test.bb") text)
+        (is (str/includes? text "cannot see 1 test") text)))))
 
 (deftest empty-classpath-test
   ;; An empty Babashka classpath must not cause a scan of the entire repository.
@@ -145,55 +149,6 @@
         (is (str/includes? (run "status") "STOPPED"))
         (is (= "12345\n" (slurp port)))))))
 
-(deftest library-runtime-test
-  ;; A library keeps its deps.edn but runs its .bb tests under Babashka.
-  (with-project
-    (fn [dir]
-      (let [config (io/file dir "cljdev.edn")
-            run #(command dir %)]
-        (spit (io/file dir "deps.edn") "{:paths [\"src\" \"test\"]}")
-        (spit (io/file dir "src/lib.bb") "(ns lib) (defn f [] 1)")
-        (spit (io/file dir "test/lib_test.bb")
-              "(ns lib-test (:require [clojure.test :refer [deftest is]] [lib :as lib]))
-               (deftest example (is (= 1 (lib/f))) (is (System/getProperty \"babashka.version\")))")
-        (is (= 3 (:exit (main/run dir ["test-gaps" "lib"]))))
-        (spit config "{:runtime :bb}")
-        (let [{:keys [exit text]} (main/run dir ["test-gaps" "lib"])]
-          (is (zero? exit) text)
-          (is (str/includes? text "1 directly tested") text))
-        (is (= "STOPPED" (run "status")))
-        (is (str/includes? (run "test") "PASSED 1 test"))
-        (is (str/includes? (run "status") "RUNNING bb"))
-        (spit config "{:runtime :unknown}")
-        (is (= 3 (:exit (main/run dir ["check"]))))
-        (is (str/includes? (run "status") "RUNNING bb"))
-        (is (= "STOPPED" (run "stop")))))))
-
-(deftest discovery-exclusions-test
-  ;; Ignore fixtures in Git discovery, not similar paths or actual classpath tests.
-  (with-project
-    (fn [dir]
-      (let [config (io/file dir "cljdev.edn")
-            fixture (io/file dir "corpus/example_test.bb")
-            other (io/file dir "corpus-other/real_test.bb")]
-        (run! io/make-parents [fixture other])
-        (spit fixture "(ns broken")
-        (spit other "(ns real-test)")
-        (spit (io/file dir "src/lib.bb") "(ns lib) (defn f [] 1)")
-        (spit (io/file dir "test/lib_test.bb")
-              "(ns lib-test (:require [clojure.test :refer [deftest is]] [lib :as lib]))
-               (deftest example (is (= 1 (lib/f))))")
-        (spit config "{:exclude-paths [\"corpus/\" \"test\"]}")
-        (let [text (command dir "test")]
-          (is (str/includes? text "PASSED 1 test") text)
-          (is (str/includes? text "corpus-other/real_test.bb") text)
-          (is (not (str/includes? text "example_test.bb")) text))
-        (let [{:keys [exit text]} (main/run dir ["test-gaps" "lib"])]
-          (is (zero? exit) text)
-          (is (str/includes? text "0 directly tested") text))
-        (spit config "{:exclude-paths [\"../other\"]}")
-        (is (= 3 (:exit (main/run dir ["test"]))))))))
-
 (deftest classpath-restart-test
   ;; Only changes to startup inputs should discard the old scan and classpath.
   (with-project
@@ -225,4 +180,6 @@
       (let [{:keys [exit text]} (main/run dir ["test"])]
         (is (= 1 exit) text)
         (is (str/includes? text "edit-test/edit") text))
-      (is (= 3 (:exit (main/run dir ["test"])))))))
+      (is (= 3 (:exit (main/run dir ["test"]))))
+      (is (str/includes? (command dir "status") "RUNNING bb"))
+      (is (= "STOPPED" (command dir "stop"))))))

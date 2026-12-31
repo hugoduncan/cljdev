@@ -41,10 +41,11 @@
   (with-bb-project
     (fn [dir]
       (doseq [[config problem] [["{:runtime :jvm}" "requires deps.edn"]
+                                ["{:runtime :unknown}" ":runtime"]
                                 ["{:exclude-paths [\"../other\"]}" ":exclude-paths"]
                                 ["{" "cljdev.edn"]]]
         (spit (io/file dir "cljdev.edn") config)
-        (doseq [action ["config" "check"]]
+        (doseq [action ["config" "check" "test"]]
           (let [{:keys [exit text]} (main/run dir [action])]
             (is (= 3 exit))
             (is (str/includes? text problem) text)
