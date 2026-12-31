@@ -4,7 +4,8 @@
    The namespaces get other names on the way. Without that, a project that uses
    clj-reload would share its state with the checker, and cljdev could not check
    itself."
-  (:require [cljdev.nrepl-client.interface :as nrepl]
+  (:require [cljdev.cli.deadline :as time]
+            [cljdev.nrepl-client.interface :as nrepl]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.string :as str]))
@@ -49,8 +50,8 @@
                         {:code code})))))
 
 (defn- load-source
-  [connection path source]
-  (let [{:keys [status err]} (nrepl/request connection 30000
+  [connection deadline path source]
+  (let [{:keys [status err]} (nrepl/request connection (time/remaining deadline 30000)
                                             {"op"        "load-file"
                                              "file"      source
                                              "file-path" (str "cljdev/injected/" path)
@@ -61,32 +62,38 @@
 
 (defn- send-checker
   "Loads the checker in the REPL, unless this version of it is there."
-  [connection]
+  [connection deadline]
   (let [files   (sources)
         version (str (hash files))
-        current (evaluate connection 5000
+        current (evaluate connection (time/remaining deadline 5000)
                           "(some-> (resolve 'cljdev.injected/version) deref)")]
     (when-not (= version (edn/read-string current))
       ;; Without this, clj-reload scans the classpath when it loads.
-      (evaluate connection 5000
+      (evaluate connection (time/remaining deadline 5000)
                 (rename "(System/setProperty \"clj-reload.auto-init\" \"false\")"))
       (doseq [[path source] files]
-        (load-source connection path source))
+        (load-source connection deadline path source))
       ;; clj-reload defaults to :clj alone. Change only the injected reader.
       (when (:bb? connection)
-        (evaluate connection 5000
+        (evaluate connection (time/remaining deadline 5000)
                   (rename "(alter-var-root #'clj-reload.util/reader-opts update :features conj :bb)")))
-      (evaluate connection 5000
+      (evaluate connection (time/remaining deadline 5000)
                 (str "(do (intern (create-ns 'cljdev.injected) 'version "
                      (pr-str version) ") nil)")))))
 
+(def ^:private response-grace-ms
+  "Allow the checker to return progress after its own wait expires."
+  5000)
+
 (defn check
-  "Runs a check in the REPL and returns its result."
-  [connection {:keys [timeout-ms] :as options}]
-  (send-checker connection)
-  (let [form (str "(binding [*print-length* nil *print-level* nil]"
+  "Runs a check with the time left after loading the checker."
+  [connection deadline options]
+  (send-checker connection deadline)
+  (let [wait-ms (time/remaining deadline)
+        request (assoc options :timeout-ms wait-ms)
+        form (str "(binding [*print-length* nil *print-level* nil]"
                   " (pr-str (cljdev.injected.cljdev.checker.interface/check! "
-                  (binding [*print-length* nil] (pr-str options)) ")))")]
+                  (binding [*print-length* nil *print-level* nil] (pr-str request)) ")))")]
     ;; The checker keeps its own time limit, so silence after it is a fault.
     (edn/read-string {:default tagged-literal}
-                     (edn/read-string (evaluate connection (+ timeout-ms 5000) form)))))
+                     (edn/read-string (evaluate connection (min Integer/MAX_VALUE (+ wait-ms response-grace-ms)) form)))))

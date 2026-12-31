@@ -58,6 +58,10 @@ clj-kondo write inline configs and macro hooks. See [CLJDEV-D24](../systura/deci
 Keep benchmark exceptions in `.clj-kondo/config.edn`, not in the shared copy.
 See [CLJDEV-D16](../systura/decisions/cljdev/decisions/CLJDEV-D16-adopt-shared-clj-kondo-standards.md).
 
+The CLI uses a monotonic deadline. Send only the remaining milliseconds to
+the REPL after checker injection. The response allowance is for transport,
+not test execution.
+
 The timeout tests in `cljdev.checker.interface-test` use `with-blocked-check`.
 The first timeout can occur in any phase. Wait for the gate before checking
 progress.

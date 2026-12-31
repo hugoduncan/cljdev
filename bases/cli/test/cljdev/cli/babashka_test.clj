@@ -300,3 +300,12 @@
         (is (= 1 exit) text)
         (is (str/includes? text "edit-test/edit") text))
       (is (= 3 (:exit (main/run dir ["test"])))))))
+
+(deftest expired-command-test
+  ;; A command with no remaining budget must not launch a process.
+  (with-project
+    (fn [dir]
+      (let [{:keys [text exit]} (main/check dir 0)]
+        (is (= 1 exit) text)
+        (is (str/includes? text "TIMED OUT") text)
+        (is (= "STOPPED" (command dir "status")))))))

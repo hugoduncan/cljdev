@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [cljdev.cli.checker :as checker]
+            [cljdev.cli.deadline :as time]
             [cljdev.cli.main :as main]
             [cljdev.cli.render :as render]
             [cljdev.cli.repl :as repl]))
@@ -111,3 +112,10 @@
     (is (= :restart (transition :check current settings "current")))
     (is (= :reject (transition :check current {:runtime :jvm} "old")))
     (is (= :reject (transition :check nil settings "old")))))
+
+(deftest deadline-test
+  ;; Each wait has the same deadline, even when its own limit is longer.
+  (is (= 2000 (time/budget 5000 1000 2000)))
+  (is (= 25 (time/budget 5000 4975 30000)))
+  (is (thrown? clojure.lang.ExceptionInfo (time/budget 5000 5000 2000)))
+  (is (thrown? clojure.lang.ExceptionInfo (time/budget 5000 5001 2000))))

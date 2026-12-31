@@ -261,7 +261,7 @@
   "Waits for the running check. Returns its result, or where it is after wait-ms."
   [state wait-ms]
   (let [{:keys [outcome] :as running} (:running @state)
-        result (deref outcome (max 1 wait-ms) nil)]
+        result (deref outcome (max 0 wait-ms) nil)]
     (if result
       (do (swap! state #(-> % (dissoc :running) (next-state result)))
           (dissoc result :files :retry))
@@ -280,7 +280,7 @@
   [state wait-ms]
   (let [{:keys [progress outcome] :as running} (:running @state)]
     (swap! progress assoc :cancelled? true)
-    (if (deref outcome (max 1 wait-ms) nil)
+    (if (deref outcome (max 0 wait-ms) nil)
       (do (swap! state #(-> % (dissoc :running) (cancelled-state @progress)))
           nil)
       (assoc (where running) :result :stuck))))
@@ -306,7 +306,7 @@
           stuck     (when (and running
                                (or (:cancelled? @(:progress running))
                                    (outdated? running options)))
-                      (cancel! state (or cancel-ms timeout-ms)))
+                      (cancel! state (min (remaining) (or cancel-ms timeout-ms))))
           ;; Finish an earlier selective check, but never return it as a full run.
           previous  (when (and (not stuck) (:running @state) all? (not (:all? running)))
                       (await-check! state (remaining)))]

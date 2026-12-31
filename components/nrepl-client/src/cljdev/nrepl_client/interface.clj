@@ -7,12 +7,13 @@
 (defn connect
   "Returns a connection to the nREPL server at port on this computer.
    Throws IOException when there is no server."
-  [port]
-  (let [socket (Socket.)]
-    (.connect socket (InetSocketAddress. "localhost" (int port)) 2000)
-    {:socket socket
-     :in     (PushbackInputStream. (.getInputStream socket))
-     :out    (BufferedOutputStream. (.getOutputStream socket))}))
+  ([port] (connect port 2000))
+  ([port timeout-ms]
+   (let [socket (Socket.)]
+     (.connect socket (InetSocketAddress. "localhost" (int port)) (int timeout-ms))
+     {:socket socket
+      :in     (PushbackInputStream. (.getInputStream socket))
+      :out    (BufferedOutputStream. (.getOutputStream socket))})))
 
 (defn close
   "Closes the connection."

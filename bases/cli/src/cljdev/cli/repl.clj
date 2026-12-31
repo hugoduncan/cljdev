@@ -1,6 +1,7 @@
 (ns cljdev.cli.repl
   "One private nREPL per project. Only lifecycle transitions hold the project lock."
-  (:require [cljdev.nrepl-client.interface :as nrepl]
+  (:require [cljdev.cli.deadline :as time]
+            [cljdev.nrepl-client.interface :as nrepl]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.string :as str])
@@ -20,7 +21,7 @@
      :record (io/file base "process.edn") :port (io/file base "port")}))
 
 (defn- with-lock
-  [{:keys [lock]} f]
+  [{:keys [lock]} deadline f]
   (let [monitor (.intern (str lock))
         mode (PosixFilePermissions/asFileAttribute (PosixFilePermissions/fromString "rwx------"))]
     (Files/createDirectories (.toPath (.getParentFile lock)) (into-array FileAttribute [mode]))
@@ -28,9 +29,12 @@
     (locking monitor
       (with-open [channel (FileChannel/open (.toPath lock)
                                             (into-array OpenOption [StandardOpenOption/CREATE
-                                                                    StandardOpenOption/WRITE]))
-                  _guard (.lock channel)]
-        (f)))))
+                                                                    StandardOpenOption/WRITE]))]
+        (loop []
+          (if-let [guard (.tryLock channel)]
+            (with-open [_guard guard] (f))
+            (do (Thread/sleep (time/remaining deadline 25))
+                (recur))))))))
 
 (defn- bootstrap
   [bb?]
@@ -105,18 +109,22 @@
 (defn- wait-for
   [ready? deadline]
   (loop []
-    (cond
-      (ready?) true
-      (>= (System/currentTimeMillis) deadline) false
-      :else (do (Thread/sleep 25) (recur)))))
+    (let [left (- deadline (time/now))]
+      (cond
+        (ready?) true
+        (not (pos? left)) false
+        :else (do (Thread/sleep (min 25 left)) (recur))))))
 
 (defn- stop!
-  [{:keys [record port]} {:keys [handle]}]
+  [{:keys [record port]} {:keys [handle]} deadline]
   (when handle
     (.destroy handle)
-    (when-not (wait-for #(not (.isAlive handle)) (+ (System/currentTimeMillis) 2000))
+    (when-not (wait-for #(not (.isAlive handle)) (min deadline (+ (time/now) 2000)))
+      ;; A command timeout is not evidence that graceful shutdown failed.
+      (time/remaining deadline)
       (.destroyForcibly handle)
-      (when-not (wait-for #(not (.isAlive handle)) (+ (System/currentTimeMillis) 2000))
+      (when-not (wait-for #(not (.isAlive handle)) (min deadline (+ (time/now) 2000)))
+        (time/remaining deadline)
         (throw (ex-info "Could not stop the cljdev REPL." {})))))
   (io/delete-file record true)
   (io/delete-file port true))
@@ -128,10 +136,11 @@
       (when (str/ends-with? s "\n") (parse-long (str/trim s))))))
 
 (defn- connect
-  [{:keys [dir port]} {:keys [token settings]}]
-  (let [conn (nrepl/connect (port-number port))]
+  [{:keys [dir port]} {:keys [token settings]} deadline]
+  (let [conn (nrepl/connect (port-number port) (time/remaining deadline 2000))]
     (try
-      (let [result (nrepl/request conn 2000 {"op" "eval" "code" "(System/getProperty \"cljdev.repl\")"})]
+      (let [result (nrepl/request conn (time/remaining deadline 2000)
+                                  {"op" "eval" "code" "(System/getProperty \"cljdev.repl\")"})]
         (when-not (= (pr-str token) (:value result))
           (throw (ex-info "Not the expected cljdev REPL. Run cljdev restart." {})))
         (assoc conn :dir dir :bb? (= :bb (:runtime settings))))
@@ -157,14 +166,16 @@
     :else :reuse))
 
 (defn- transition!
-  [loc action settings stuck-token]
+  [loc action settings stuck-token deadline]
+  (time/remaining deadline)
   (let [previous (current loc)]
     (case (transition action previous settings stuck-token)
       :status {:text (status loc previous)}
-      :stop (do (stop! loc previous) {:text "STOPPED"})
+      :stop (do (stop! loc previous deadline) {:text "STOPPED"})
       :reject (throw (ex-info "The cljdev REPL changed during this check. Retry." {}))
       :launch {:state (launch! loc settings) :note "Started a cljdev REPL.\n"}
-      :restart (do (stop! loc previous)
+      :restart (do (stop! loc previous deadline)
+                   (time/remaining deadline)
                    {:state (launch! loc settings) :note "Restarted the cljdev REPL.\n"})
       :reuse {:state previous})))
 
@@ -173,20 +184,20 @@
   ;; Do not hold the lock while the CLI downloads dependencies. A second
   ;; command can report STARTING or stop the launch before the deadline.
   (when-not (wait-for #(or (not (.isAlive handle)) (port-number port)) deadline)
-    (throw (ex-info (str "REPL still starting. Retry or run cljdev stop. Log: " log) {})))
-  (with-lock loc
+    (throw (ex-info (str "REPL still starting. Retry or run cljdev stop. Log: " log) {:timeout? true})))
+  (with-lock loc deadline
     (fn []
       (when-not (= token (:token (current loc)))
         (throw (ex-info (str "REPL stopped or failed to start. Log: " log) {})))
       (.setLastModified port (System/currentTimeMillis))
-      (connect loc state))))
+      (connect loc state deadline))))
 
 (defn manage
   "Runs a lifecycle command. For :check, the caller must close :connection.
    A stuck check may replace only the process that ran it."
   [dir action settings deadline stuck-token]
   (let [loc (paths dir)
-        {:keys [state note] :as result} (with-lock loc #(transition! loc action settings stuck-token))]
+        {:keys [state note] :as result} (with-lock loc deadline #(transition! loc action settings stuck-token deadline))]
     (if state
       (let [connection (await-start! loc state deadline)]
         (if (= :check action)

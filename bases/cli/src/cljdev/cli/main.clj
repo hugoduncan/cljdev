@@ -1,6 +1,7 @@
 (ns cljdev.cli.main
   "The cljdev command."
   (:require [cljdev.cli.checker :as checker]
+            [cljdev.cli.deadline :as time]
             [cljdev.cli.gaps :as gaps]
             [cljdev.cli.help :as help]
             [cljdev.cli.project :as project]
@@ -60,35 +61,45 @@
              ". Add the test directories to the :test or :dev alias in deps.edn.")))))
 
 (defn- check-with
-  [connection exclude-paths options]
+  [connection deadline exclude-paths options]
   (try
-    (let [result (checker/check connection (assoc options :cancel-ms 2000 :git? true))]
+    (let [result (checker/check connection deadline (assoc options :cancel-ms 2000 :git? true))]
       (if-let [warning (outside-classpath connection exclude-paths result)]
         (update result :warnings conj warning)
         result))
     (finally
       (nrepl/close connection))))
 
+(defn- run-check
+  [dir root deadline {:keys [timeout-ms] :as options}]
+  (let [config (project/configuration root)
+        settings (project/startup config)]
+    (loop [stuck nil]
+      (let [{:keys [connection note token]} (repl/manage root :check settings deadline stuck)
+            result (check-with connection deadline (:exclude-paths config) options)]
+        (if (and (= :stuck (:result result)) (not stuck))
+          (recur token)
+          {:text (str note (render/render dir (assoc result :timeout-ms timeout-ms)))
+           :exit (render/exit-code result)})))))
+
 (defn- run-in-repl
   [dir {:keys [timeout-ms command] :as options}]
-  (let [deadline (+ (System/currentTimeMillis) timeout-ms)
+  (let [deadline (+ (time/now) timeout-ms)
         root (project/root dir)]
     (cond
       (not root) (no-project)
       (#{:status :stop :start :restart} command)
-      (assoc (repl/manage root command (when (#{:start :restart} command) (project/startup (project/configuration root)))
-                          deadline nil) :exit 0)
+      (let [settings (when (#{:start :restart} command)
+                       (project/startup (project/configuration root)))]
+        (assoc (repl/manage root command settings deadline nil) :exit 0))
       :else
-      (let [config (project/configuration root)
-            settings (project/startup config)]
-        (loop [stuck nil]
-          (let [{:keys [connection note token]} (repl/manage root :check settings deadline stuck)
-                remaining (max 1 (- deadline (System/currentTimeMillis)))
-                result (check-with connection (:exclude-paths config) (assoc options :timeout-ms remaining))]
-            (if (and (= :stuck (:result result)) (not stuck))
-              (recur token)
-              {:text (str note (render/render dir result))
-               :exit (render/exit-code result)})))))))
+      (try
+        (run-check dir root deadline options)
+        (catch Exception e
+          (if (or (:timeout? (ex-data e))
+                  (and (instance? java.net.SocketTimeoutException e) (>= (time/now) deadline)))
+            {:text (str "TIMED OUT waiting for the REPL. " (ex-message e)) :exit 1}
+            (throw e)))))))
 
 (defn check
   "Checks the project that contains dir. Returns the :text to print and the :exit code."
