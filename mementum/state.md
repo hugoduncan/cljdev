@@ -7,7 +7,9 @@ before editing. Raw records: `~/.local/state/cljdev/loops.DB8VKH/`.
 
 [CLJDEV-D36](../systura/decisions/cljdev/decisions/CLJDEV-D36-use-the-shared-verification-helper.md):
 Use `bb-task-lib` for verification order, exit status and skipped steps.
-Keep the pre-commit and Polylith summaries local.
+The private `-summary` task keeps pre-commit and Polylith summaries local.
+It must return non-zero if no tests are confirmed. Otherwise the shared
+helper would print `Verification passed`.
 
 [CLJDEV-D35](../systura/decisions/cljdev/decisions/CLJDEV-D35-report-what-to-do-after-a-check.md):
 Give next steps with the verdict. Feedback guidelines for `bb verify` do not

@@ -1,5 +1,5 @@
 {:deps {io.github.hugoduncan/bb-task-lib
-        {:git/sha "cc0a059caaf6925f447b7f453770a0a9645e2760"}}
+        {:git/sha "f216964e3fece4531a5b578b96ef1ef7c6d6c8ef"}}
  :tasks
  {:init
   (def source-paths
@@ -56,13 +56,18 @@
                     (System/exit 1))
                   (shell "poly" "test" ":all-bricks" "project:dev"))}
 
+  -summary
+  {:extra-paths ["development/src"]
+   :requires    ([cljdev.verify :as summary])
+   :task        (let [task (first *command-line-args*)
+                      result (shell {:out :string :err :out :continue true} "bb" task)
+                      {:keys [lines exit]} (summary/report task result)]
+                  (run! println lines)
+                  (System/exit exit))}
+
   verify
-  {:doc         "Fix formatting, run the commit checks and run all tests in a fresh process"
-   :extra-paths ["development/src"]
-   :requires    ([cljdev.verify :as verify])
-   :task        (loop [[task & remaining] ["code-format fix" "pre-commit" "test"]]
-                  (let [result (shell {:out :string :err :out :continue true} (str "bb " task))]
-                    (run! println (verify/report task result remaining))
-                    (cond
-                      (not (zero? (:exit result))) (System/exit (:exit result))
-                      (seq remaining) (recur remaining))))}}}
+  {:doc      "Fix formatting, run the commit checks and run all tests in a fresh process"
+   :requires ([hugoduncan.bb-task-lib.verify :as verify])
+   :task     (verify/run [{:name "Formatting" :cmd ["bb" "code-format" "fix"]}
+                          {:name "Commit checks" :cmd ["bb" "-summary" "pre-commit"]}
+                          {:name "Tests" :cmd ["bb" "-summary" "test"]}])}}}

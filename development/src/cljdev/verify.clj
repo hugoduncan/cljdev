@@ -1,5 +1,5 @@
 (ns cljdev.verify
-  "Summarise this workspace's checks. The process status decides success."
+  "Summarise this workspace's checks. Keep full diagnostics on failure."
   (:require [clojure.string :as str]))
 
 (def ^:private counts-line #"Ran (\d+) tests? containing (\d+) assertions?\.")
@@ -22,21 +22,21 @@
             [(+ tests (parse-long n)) (+ assertions (parse-long m))])
           [0 0] (eduction (keep #(re-matches counts-line %)) lines)))
 
-(defn- summary
-  [lines]
+(defn- test-report
+  [lines diagnostics]
   (let [[tests assertions] (totals lines)]
+    ;; The shared helper prints a final pass for any sequence of zero exits.
     (if (pos? tests)
-      (str "VERIFIED: format and commit checks; " tests " tests, " assertions
-           " assertions in a fresh process.")
-      "Warning: no test runs confirmed. Inspect bb test output.")))
+      {:exit 0 :lines (conj diagnostics (str tests " tests, " assertions " assertions in a fresh process."))}
+      {:exit 1 :lines (conj diagnostics "No test runs confirmed. Inspect bb test output.")})))
 
 (defn report
-  "Return the output for a completed step. Never filter a failed command."
-  [task {:keys [out exit]} remaining]
+  "Summarise a successful step. Preserve the status and output of a failed command."
+  [task {:keys [out exit]}]
   (if (zero? exit)
-    (let [lines (str/split-lines (str/replace out #"\u001b\[[\d;]*m" ""))]
-      (cond-> (into [] (remove #(or (str/blank? %) (progress? task %))) lines)
-        (= "test" task) (conj (summary lines))))
-    (cond-> [(str "VERIFICATION FAILED: bb " task) (str/trimr out)]
-      (seq remaining) (conj (str "Not run: " (str/join ", " remaining)))
-      true (conj "Review the failure and any file changes, then repeat bb verify."))))
+    (let [lines       (str/split-lines (str/replace out #"\u001b\[[\d;]*m" ""))
+          diagnostics (into [] (remove #(or (str/blank? %) (progress? task %))) lines)]
+      (if (= "test" task)
+        (test-report lines diagnostics)
+        {:exit 0 :lines diagnostics}))
+    {:exit exit :lines [(str/trimr out) "Review the failure and any file changes, then repeat bb verify."]}))

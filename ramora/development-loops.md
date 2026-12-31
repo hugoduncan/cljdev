@@ -72,7 +72,8 @@ The project chooses the checks and their order. Run `bb verify` from the
 project root without arguments. A zero exit status means all checks passed.
 If the project does not define `verify`, use its documented checks instead.
 
-In this repository `bb verify` stops at the first failed step:
+In this repository the [shared verification helper](../systura/decisions/cljdev/decisions/CLJDEV-D36-use-the-shared-verification-helper.md)
+runs these steps in order and stops at the first failure:
 
 1. `bb code-format fix` fixes formatting. The linter can only report problems
    ([CLJDEV-D8](../systura/decisions/cljdev/decisions/CLJDEV-D8-fix-formatting-and-lint-in-the-outer-loop.md)).
@@ -83,7 +84,9 @@ In this repository `bb verify` stops at the first failed step:
 
 `bb verify` reports repairs, warnings and a total for the tests and assertions.
 It shows the failed command's output and names the steps that did not run.
-Run `bb test` directly for the per-namespace results.
+The private `-summary` task removes routine progress from the hook and test
+reports. If it cannot confirm that any tests ran, verification fails. Run
+`bb test` directly for the per-namespace results.
 
 The task does not repeat the inner check. If no tests reached an edit,
 review the warning and continue to verification
