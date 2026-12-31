@@ -1,7 +1,7 @@
 # Working state
 
 [Development loop experiment](../benchmarks/loops-2026-12-31/plan.md):
-keep the dated plan fixed. Record deviations separately. Use isolated clones
+apply the [cache amendment](../benchmarks/loops-2026-12-31/amendment.md). Record deviations separately
 and preserve the original agent measurements.
 
 [CLJDEV-D35](../systura/decisions/cljdev/decisions/CLJDEV-D35-report-what-to-do-after-a-check.md):
