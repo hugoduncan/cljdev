@@ -2,23 +2,16 @@
   (:require [cljdev.cli.gaps :as gaps]
             [cljdev.cli.main :as main]
             [clojure.java.io :as io]
-            [clojure.java.shell :as shell]
+            [cljdev.cli.support :refer [git! with-files]]
             [clojure.string :as str]
-            [clojure.test :refer [deftest is testing]])
-  (:import (java.nio.file Files)
-           (java.nio.file.attribute FileAttribute)))
+            [clojure.test :refer [deftest is testing]]))
 
 (defn- with-project
   [source tests f]
-  (let [dir (.toFile (Files/createTempDirectory "test-gaps" (into-array FileAttribute [])))
-        app (io/file dir "app.cljc")
-        suite (io/file dir "suite.clj")]
-    (try
-      (spit app (str "(ns app)\n" source))
-      (spit suite (str "(ns suite (:require [app :as a] [clojure.test :refer [deftest]]))\n" tests))
-      (f dir [(.getCanonicalPath app) (.getCanonicalPath suite)])
-      (finally
-        (run! io/delete-file (reverse (file-seq dir)))))))
+  (with-files {"app.cljc" (str "(ns app)\n" source)
+               "suite.clj" (str "(ns suite (:require [app :as a] [clojure.test :refer [deftest]]))\n" tests)}
+    (fn [dir]
+      (f dir (mapv #(.getCanonicalPath (io/file dir %)) ["app.cljc" "suite.clj"])))))
 
 (deftest test-gaps-command-test
   ;; Exercise the actual CLI dispatch, including discovery of an untracked suite.
@@ -30,8 +23,8 @@
     "(defn- helper [] (a/via-helper)) (defn- inner [] (a/via-two))
      (defn outer [] (inner)) (deftest example (a/called) (helper) (outer) (some? a/bare))"
     (fn [dir _]
-      (is (zero? (:exit (shell/sh "git" "init" "--quiet" :dir dir))))
-      (is (zero? (:exit (shell/sh "git" "add" "app.cljc" :dir dir))))
+      (git! dir "init" "--quiet")
+      (git! dir "add" "app.cljc")
       (testing "only public Clojure functions without direct tests are listed"
         (let [{:keys [exit text]} (main/run dir ["test-gaps" "app"])]
           (is (= 0 exit) text)

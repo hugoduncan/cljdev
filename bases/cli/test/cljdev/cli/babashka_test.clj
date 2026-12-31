@@ -1,12 +1,9 @@
 (ns cljdev.cli.babashka-test
   (:require [cljdev.cli.main :as main]
-            [cljdev.cli.project :as project]
+            [cljdev.cli.support :refer [command git! with-files with-managed-repl]]
             [clojure.java.io :as io]
-            [clojure.java.shell :as shell]
             [clojure.string :as str]
-            [clojure.test :as test :refer [deftest is testing]])
-  (:import (java.nio.file Files)
-           (java.nio.file.attribute FileAttribute)))
+            [clojure.test :as test :refer [deftest is testing]]))
 
 (defn test-ns-hook
   "Runs the isolated Babashka projects in parallel and waits for their cleanup."
@@ -19,17 +16,18 @@
 
 (defn- with-project
   [f]
-  ;; A project path can contain the name of a namespace that the CLI relocates.
-  (let [dir (.toFile (Files/createTempDirectory "cljdev.graph.project-" (into-array FileAttribute [])))]
-    (try
-      (is (zero? (:exit (shell/sh "git" "init" "--quiet" :dir dir))))
-      (spit (io/file dir "bb.edn") "{:paths [\"src\" \"test\"]}")
+  (with-files {"bb.edn" "{:paths [\"src\" \"test\"]}"}
+    (fn [dir]
+      (git! dir "init" "--quiet")
       (.mkdir (io/file dir "src"))
       (.mkdir (io/file dir "test"))
-      (f dir)
-      (finally
-        (is (zero? (:exit (main/run dir ["stop"]))))
-        (run! io/delete-file (reverse (file-seq dir)))))))
+      (with-managed-repl dir f))))
+
+(defn- commit-baseline!
+  [dir]
+  (git! dir "add" ".")
+  (git! dir "-c" "user.name=test" "-c" "user.email=t@example.org"
+        "commit" "--no-gpg-sign" "-qm" "baseline"))
 
 (deftest babashka-check-test
   ;; Exercise the real nREPL boundary, including source injection and warm reload.
@@ -82,9 +80,7 @@
         (spit (io/file dir "test/other_test.clj")
               "(ns other-test (:require [clojure.test :refer [deftest is]] [calc :as c]))
                (deftest positive (is (pos? (c/f))))")
-        (is (zero? (:exit (shell/sh "git" "add" "." :dir dir))))
-        (is (zero? (:exit (shell/sh "git" "-c" "user.name=test" "-c" "user.email=t@example.org"
-                                    "commit" "--no-gpg-sign" "-qm" "baseline" :dir dir))))
+        (commit-baseline! dir)
         (spit source "(ns calc) (defn f [] 2)")
         (let [{:keys [exit text]} (check)]
           (is (= 1 exit) text)
@@ -124,51 +120,6 @@
       (let [{:keys [exit text]} (main/run dir ["check" "--timeout" "5"])]
         (is (= 3 exit) text)
         (is (str/includes? text ":paths in bb.edn") text)))))
-
-(defn- command
-  [dir action]
-  (let [{:keys [exit text]} (main/run dir [action])]
-    (is (zero? exit) text)
-    text))
-
-(deftest config-test
-  ;; Inspect the next run from a subdirectory, without starting a process.
-  (with-project
-    (fn [dir]
-      (let [show #(command (io/file dir "src") "config")
-            config (io/file dir "cljdev.edn")]
-        (let [text (show)]
-          (is (str/includes? text (str "Project: " (.getCanonicalPath dir))))
-          (is (str/includes? text "Runtime: bb (default)"))
-          (is (str/includes? text "Excluded: []"))
-          (is (str/includes? text "clj-kondo:")))
-        (spit (io/file dir "deps.edn") "{:aliases {:test {}} :secret \"do-not-print\"}")
-        (let [text (show)]
-          (is (str/includes? text "Runtime: jvm (default)"))
-          (is (str/includes? text "Manifest: deps.edn"))
-          (is (str/includes? text "Aliases: [:test]"))
-          (is (not (str/includes? text "do-not-print"))))
-        (spit config "{:runtime :bb :exclude-paths [\"corpus\"]}")
-        (let [text (show)]
-          (is (str/includes? text (.getCanonicalPath config)))
-          (is (str/includes? text "Runtime: bb (explicit)"))
-          (is (str/includes? text "Manifest: bb.edn"))
-          (is (str/includes? text "Excluded: [\"corpus\"]")))
-        (is (= "STOPPED" (command dir "status")))))))
-
-(deftest config-error-test
-  ;; Explain what to fix without requiring valid settings to get help.
-  (with-project
-    (fn [dir]
-      (doseq [[config problem] [["{:runtime :jvm}" "requires deps.edn"]
-                                ["{:exclude-paths [\"../other\"]}" ":exclude-paths"]
-                                ["{" "cljdev.edn"]]]
-        (spit (io/file dir "cljdev.edn") config)
-        (doseq [action ["config" "check"]]
-          (let [{:keys [exit text]} (main/run dir [action])]
-            (is (= 3 exit))
-            (is (str/includes? text problem) text)
-            (is (str/includes? text "cljdev help config") text)))))))
 
 (deftest lifecycle-test
   ;; Lifecycle commands must not take ownership of the developer's REPL.
@@ -261,20 +212,6 @@
           (is (str/includes? text "PASSED 1 test") text))
         (is (not= initial (run "status")))))))
 
-(deftest jvm-startup-test
-  ;; A comment in deps.edn must not invalidate the JVM process.
-  (with-project
-    (fn [dir]
-      (let [deps (io/file dir "deps.edn")
-            startup #(project/startup (project/configuration dir))]
-        (spit deps "{:paths [\"src\"]}")
-        (let [initial (startup)]
-          (is (= :jvm (:runtime initial)))
-          (spit deps ";; comment\n{:paths [\"src\"]}")
-          (is (= initial (startup)))
-          (spit deps "{:paths [\"test\"]}")
-          (is (not= initial (startup))))))))
-
 (deftest untested-load-failure-test
   ;; No blocked tests can prompt the next check to retry this namespace.
   (with-project
@@ -300,12 +237,3 @@
         (is (= 1 exit) text)
         (is (str/includes? text "edit-test/edit") text))
       (is (= 3 (:exit (main/run dir ["test"])))))))
-
-(deftest expired-command-test
-  ;; A command with no remaining budget must not launch a process.
-  (with-project
-    (fn [dir]
-      (let [{:keys [text exit]} (main/check dir 0)]
-        (is (= 1 exit) text)
-        (is (str/includes? text "TIMED OUT") text)
-        (is (= "STOPPED" (command dir "status")))))))

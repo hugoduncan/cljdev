@@ -1,0 +1,73 @@
+(ns cljdev.cli.project-test
+  (:require [cljdev.cli.main :as main]
+            [cljdev.cli.project :as project]
+            [cljdev.cli.support :refer [command with-files with-managed-repl]]
+            [clojure.java.io :as io]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is]]))
+
+(defn- with-bb-project
+  [f]
+  (with-files {"bb.edn" "{}"} #(with-managed-repl % f)))
+
+(deftest config-test
+  ;; Inspect the next run from a subdirectory, without starting a process.
+  (with-files {"bb.edn" "{}"}
+    (fn [dir]
+      (.mkdir (io/file dir "src"))
+      (let [show #(command (io/file dir "src") "config")
+            config (io/file dir "cljdev.edn")]
+        (let [text (show)]
+          (is (str/includes? text (str "Project: " (.getCanonicalPath dir))))
+          (is (str/includes? text "Runtime: bb (default)"))
+          (is (str/includes? text "Excluded: []"))
+          (is (str/includes? text "clj-kondo:")))
+        (spit (io/file dir "deps.edn") "{:aliases {:test {}} :secret \"do-not-print\"}")
+        (let [text (show)]
+          (is (str/includes? text "Runtime: jvm (default)"))
+          (is (str/includes? text "Manifest: deps.edn"))
+          (is (str/includes? text "Aliases: [:test]"))
+          (is (not (str/includes? text "do-not-print"))))
+        (spit config "{:runtime :bb :exclude-paths [\"corpus\"]}")
+        (let [text (show)]
+          (is (str/includes? text (.getCanonicalPath config)))
+          (is (str/includes? text "Runtime: bb (explicit)"))
+          (is (str/includes? text "Manifest: bb.edn"))
+          (is (str/includes? text "Excluded: [\"corpus\"]")))
+        (is (= "STOPPED" (command dir "status")))))))
+
+(deftest config-error-test
+  ;; Explain what to fix without requiring valid settings to get help.
+  (with-bb-project
+    (fn [dir]
+      (doseq [[config problem] [["{:runtime :jvm}" "requires deps.edn"]
+                                ["{:exclude-paths [\"../other\"]}" ":exclude-paths"]
+                                ["{" "cljdev.edn"]]]
+        (spit (io/file dir "cljdev.edn") config)
+        (doseq [action ["config" "check"]]
+          (let [{:keys [exit text]} (main/run dir [action])]
+            (is (= 3 exit))
+            (is (str/includes? text problem) text)
+            (is (str/includes? text "cljdev help config") text)))))))
+
+(deftest jvm-startup-test
+  ;; A comment in deps.edn must not invalidate the JVM process.
+  (with-files {"deps.edn" "{:paths [\"src\"]}"}
+    (fn [dir]
+      (let [deps (io/file dir "deps.edn")
+            startup #(project/startup (project/configuration dir))
+            initial (startup)]
+        (is (= :jvm (:runtime initial)))
+        (spit deps ";; comment\n{:paths [\"src\"]}")
+        (is (= initial (startup)))
+        (spit deps "{:paths [\"test\"]}")
+        (is (not= initial (startup)))))))
+
+(deftest expired-command-test
+  ;; A command with no remaining budget must not launch a process.
+  (with-bb-project
+    (fn [dir]
+      (let [{:keys [text exit]} (main/check dir 0)]
+        (is (= 1 exit) text)
+        (is (str/includes? text "TIMED OUT") text)
+        (is (= "STOPPED" (command dir "status")))))))
