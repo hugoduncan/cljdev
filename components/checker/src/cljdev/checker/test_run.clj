@@ -72,28 +72,37 @@
                (= test-sym (:test %)) (assoc :output (text/limit 1000 output)))
             failures))))
 
+(defn- record-event
+  [progress {:keys [test-name output] :as event}]
+  (case (:type event)
+    :begin (-> progress (assoc :current test-name) (update :tests inc))
+    :end (update progress :failures add-output test-name output)
+    :failure (update progress :failures conj (:failure event))))
+
+(defn- capture-event!
+  [report sym project-namespace? ^OutputStreamWriter out ^ByteArrayOutputStream buffer event]
+  (case (:type event)
+    :begin-test-var (do (.flush out)
+                        (.reset buffer)
+                        {:type :begin :test-name (symbol (:var event))})
+    :end-test-var (do (.flush out)
+                      {:type :end :test-name (symbol (:var event)) :output (.toString buffer "UTF-8")})
+    (:pass :begin-test-ns :end-test-ns :summary) nil
+    (when-let [problem (case (:type event)
+                         :fail (assoc (failure sym event)
+                                      :expected (text/printed (:expected event))
+                                      :actual (text/printed (:actual event)))
+                         :error (error-failure sym project-namespace? event)
+                         (library-failure report sym event))]
+      {:type :failure :failure problem})))
+
 (defn- reporter
-  "Returns a replacement for clojure.test/report that records into progress."
-  [progress sym project-namespace? ^OutputStreamWriter out ^ByteArrayOutputStream buffer]
-  (let [report test/report
-        add! #(swap! progress update :failures conj %)]
+  "Capture dynamic test context and output before updating progress."
+  [progress sym project-namespace? out buffer]
+  (let [report test/report]
     (fn [event]
-      (case (:type event)
-        :begin-test-var (do (.flush out)
-                            (.reset buffer)
-                            (swap! progress
-                                   #(-> %
-                                        (assoc :current (symbol (:var event)))
-                                        (update :tests inc))))
-        :end-test-var   (do (.flush out)
-                            (swap! progress update :failures
-                                   add-output (symbol (:var event)) (.toString buffer "UTF-8")))
-        :fail           (add! (assoc (failure sym event)
-                                     :expected (text/printed (:expected event))
-                                     :actual (text/printed (:actual event))))
-        :error          (add! (error-failure sym project-namespace? event))
-        (:pass :begin-test-ns :end-test-ns :summary) nil
-        (some-> (library-failure report sym event) add!)))))
+      (when-let [captured (capture-event! report sym project-namespace? out buffer event)]
+        (swap! progress record-event captured)))))
 
 (defn run-namespace!
   "Runs tests in sym and records the results in progress.

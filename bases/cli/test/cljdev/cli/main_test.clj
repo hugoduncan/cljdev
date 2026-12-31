@@ -3,7 +3,8 @@
             [clojure.test :refer [deftest is testing]]
             [cljdev.cli.checker :as checker]
             [cljdev.cli.main :as main]
-            [cljdev.cli.render :as render]))
+            [cljdev.cli.render :as render]
+            [cljdev.cli.repl :as repl]))
 
 (deftest parse-args-test
   ;; Tests the options of the command.
@@ -100,3 +101,13 @@
       (is (re-find #"and 83 more failures in a.b-test/t7, " text))))
   (testing "no tests is not a pass"
     (is (= 2 (render/exit-code {:result :no-tests})))))
+
+(deftest stuck-repl-test
+  ;; A delayed retry cannot replace a different process or start a stopped one.
+  (let [settings {:runtime :bb}
+        current {:token "current" :settings settings}
+        transition #'repl/transition]
+    (is (= :reuse (transition :check current settings nil)))
+    (is (= :restart (transition :check current settings "current")))
+    (is (= :reject (transition :check current {:runtime :jvm} "old")))
+    (is (= :reject (transition :check nil settings "old")))))

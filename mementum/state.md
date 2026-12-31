@@ -2,7 +2,9 @@
 
 [CLJDEV-D32](../systura/decisions/cljdev/decisions/CLJDEV-D32-separate-check-decisions-from-effects.md):
 The checker obtains the Git diff only on the first selective scan. Selection
-requests analysis. The caller runs clj-kondo.
+requests analysis. The caller runs clj-kondo. Keep the REPL transition
+decision and its execution under the same lock. Capture test output and
+context before updating progress.
 
 Keep failed reloads in `:retry` even if there are no blocked tests. Read the
 project configuration once per command. Pass the resolved map to `project/startup`

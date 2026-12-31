@@ -70,14 +70,26 @@
                    vals
                    (->> (some #(repl-files (:file (meta %))))))))
 
-(defn- missed
+(defn- missed-syms
   "Returns the syms that still have the state from before the reload."
-  [syms loaded-before {:keys [loaded]}]
-  (let [loaded-now (loaded-libs)]
+  [syms loaded-before loaded-now {:keys [failed loaded]}]
+  (when-not failed
     (into []
           (remove #(or (loaded %)
                        (and (loaded-now %) (not (loaded-before %)))))
           syms)))
+
+(defn- reload-attempt!
+  [log result steps syms loaded-before]
+  (let [outcome (reload-steps log result steps)]
+    (assoc outcome :missed (missed-syms syms loaded-before (loaded-libs) outcome))))
+
+(defn- with-warnings
+  [{:keys [missed] :as result} warnings]
+  (assoc (dissoc result :missed)
+         :warnings (cond-> warnings
+                     (seq missed)
+                     (conj (str "Not reloaded: " (str/join ", " (sort missed)))))))
 
 (defn reload!
   "Loads the syms and reloads what changed.
@@ -96,21 +108,11 @@
         loaded-before (loaded-libs)
         selected      (names-pattern syms)
         thorough      [:loaded selected]
-        repl-defined? (some defined-at-repl?
-                            (reloadable namespaces (keys namespaces)))
-        thorough?     (or everything? repl-defined?)
-        result        (reload-steps log
-                                    {:loaded #{}}
-                                    (if thorough? thorough [selected]))
-        result        (if (and (not thorough?)
-                               (not (:failed result))
-                               (seq (missed syms loaded-before result)))
-                        (reload-steps log result thorough)
-                        result)
-        still-missed  (when-not (:failed result)
-                        (missed syms loaded-before result))]
-    (assoc result
-           :warnings (cond-> @warnings
-                       (seq still-missed)
-                       (conj (str "Not reloaded: "
-                                  (str/join ", " (sort still-missed))))))))
+        thorough?     (or everything?
+                          (some defined-at-repl? (reloadable namespaces (keys namespaces))))
+        attempt!      #(reload-attempt! log %1 %2 syms loaded-before)
+        initial       (attempt! {:loaded #{}} (if thorough? thorough [selected]))
+        outcome       (if (and (not thorough?) (seq (:missed initial)))
+                        (attempt! initial thorough)
+                        initial)]
+    (with-warnings outcome @warnings)))

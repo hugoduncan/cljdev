@@ -146,24 +146,27 @@
          " PID " pid "  log: " log)
     "STOPPED"))
 
+(defn- transition
+  [action previous settings stuck-token]
+  (cond
+    (= :status action) :status
+    (= :stop action) :stop
+    (and stuck-token (not= stuck-token (:token previous))) :reject
+    (not previous) :launch
+    (or (= :restart action) stuck-token (not= settings (:settings previous))) :restart
+    :else :reuse))
+
 (defn- transition!
   [loc action settings stuck-token]
   (let [previous (current loc)]
-    (case action
+    (case (transition action previous settings stuck-token)
       :status {:text (status loc previous)}
       :stop (do (stop! loc previous) {:text "STOPPED"})
-      (cond
-        (and stuck-token (not= stuck-token (:token previous)))
-        (throw (ex-info "The cljdev REPL changed during this check. Retry." {}))
-
-        (not previous)
-        {:state (launch! loc settings) :note "Started a cljdev REPL.\n"}
-
-        (or (= :restart action) stuck-token (not= settings (:settings previous)))
-        (do (stop! loc previous)
-            {:state (launch! loc settings) :note "Restarted the cljdev REPL.\n"})
-
-        :else {:state previous}))))
+      :reject (throw (ex-info "The cljdev REPL changed during this check. Retry." {}))
+      :launch {:state (launch! loc settings) :note "Started a cljdev REPL.\n"}
+      :restart (do (stop! loc previous)
+                   {:state (launch! loc settings) :note "Restarted the cljdev REPL.\n"})
+      :reuse {:state previous})))
 
 (defn- await-start!
   [{:keys [port log] :as loc} {:keys [handle token] :as state} deadline]
