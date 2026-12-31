@@ -1,7 +1,7 @@
 (ns cljdev.cli.project-test
   (:require [cljdev.cli.main :as main]
             [cljdev.cli.project :as project]
-            [cljdev.cli.support :refer [command with-files with-managed-repl]]
+            [cljdev.cli.support :refer [command git! with-files with-managed-repl]]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is]]))
@@ -111,3 +111,13 @@
         (is (= initial (startup)))
         (spit bb "{:paths [\"src\" \"extra\"]}")
         (is (not= initial (startup)))))))
+
+(deftest classpath-warning-test
+  ;; Discovery skips excluded directories, not names with the same prefix.
+  (with-files {"corpus/example_test.bb" "(ns example-test)"
+               "corpus-other/real_test.bb" "(ns real-test)"
+               "test/visible_test.bb" "(ns visible-test)"}
+    (fn [dir]
+      (git! dir "init" "--quiet")
+      (is (= [(.getCanonicalPath (io/file dir "corpus-other/real_test.bb"))]
+             (project/tests-outside dir ["test"] true ["corpus/"]))))))
