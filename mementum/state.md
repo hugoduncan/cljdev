@@ -1,5 +1,10 @@
 # Working state
 
+[CLJDEV-D37](../systura/decisions/cljdev/decisions/CLJDEV-D37-name-the-skill-cljdev.md):
+The skill is now `cljdev`. A fresh ψ process lists it once with the same
+description. The [name comparison](../benchmarks/skill-use.md#test-the-skill-name)
+has not run. Earlier trials used `clojure-repl-feedback`.
+
 [Development loop experiment](../benchmarks/loops-2026-12-31/plan.md):
 [18 runs](../benchmarks/loops-2026-12-31/results.md) passed. C reduced median
 tool time, not consistently price. No fix run reproduced the failing test

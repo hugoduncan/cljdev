@@ -1,9 +1,9 @@
 ---
-name: clojure-repl-feedback
+name: cljdev
 description: After each Clojure or Babashka code or test change, run `bb cljdev check` from the project root (or `cljdev check` if installed). For a failing test, run the check before and after the fix. Finish with `bb verify` if the project defines it, otherwise run the project's full checks.
 ---
 
-# Clojure REPL Feedback
+# cljdev
 
 ## Development loop
 

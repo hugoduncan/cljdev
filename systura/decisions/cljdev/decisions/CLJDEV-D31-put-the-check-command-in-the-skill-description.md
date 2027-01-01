@@ -4,7 +4,7 @@ Revision: 1
 
 ## Subject
 
-How the `clojure-repl-feedback` skill tells an agent when to run the inner check.
+How the `cljdev` skill tells an agent when to run the inner check.
 
 ## Alternatives
 

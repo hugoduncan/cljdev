@@ -35,7 +35,7 @@ the `cljdev` entry.
 ```
 
 The task does not add cljdev to your project's `deps.edn`. To share the task
-without a sibling checkout, [pin it to a Git commit](skills/clojure-repl-feedback/references/install-bb-task.md).
+without a sibling checkout, [pin it to a Git commit](skills/cljdev/references/install-bb-task.md).
 
 Make sure the REPL can find your source and tests:
 
@@ -78,7 +78,7 @@ Fix the failure, save and run `bb cljdev check` again.
 - **`PASSED`** means the selected tests passed. Check for warnings about
   changes that no test reached.
 - **`NOTHING CHANGED`** or **`NO TESTS REACHED`** means no test verified the
-  edit in this run. [Run a focused test](skills/clojure-repl-feedback/references/focused-checks-and-fallback.md) or add one.
+  edit in this run. [Run a focused test](skills/cljdev/references/focused-checks-and-fallback.md) or add one.
 - **`TIMED OUT`** means the check continues in the REPL. Repeat the command
   to wait for the result.
 
@@ -154,10 +154,11 @@ running tests, so the report does not measure runtime coverage.
 
 ## Use with a coding agent
 
-The optional [Clojure REPL feedback skill](skills/clojure-repl-feedback/SKILL.md)
-tells an agent when to check an edit and how to act on the result. Copy
-`skills/clojure-repl-feedback/`, including `references/`, into your agent's
-project skills directory (`.psi/skills/` for ψ).
+The optional [cljdev skill](skills/cljdev/SKILL.md) tells an agent when to
+check an edit and how to act on the result. Copy `skills/cljdev/`, including
+`references/`, into your agent's project skills directory (`.psi/skills/`
+for ψ). If you installed `clojure-repl-feedback`, replace it with `cljdev`.
+Start a new agent process to load the skill.
 
 ## More help
 

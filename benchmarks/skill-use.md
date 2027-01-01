@@ -29,7 +29,7 @@ suite.
 Two preliminary runs with the original skill passed both tasks without a
 check. Neither agent opened the skill. Psi shows the description in its
 list of skills, so the experiment changed only that line of
-[the skill](../skills/clojure-repl-feedback/SKILL.md).
+[the skill](../skills/cljdev/SKILL.md) (then named `clojure-repl-feedback`).
 
 - **A** (`bcca8e6`): Use cljdev check when implementing, debugging, or refactoring Clojure or Babashka code and tests.
 - **B**: After each Clojure or Babashka code or test change, run `bb cljdev check` from the project root before the full test suite. Use `cljdev check` if installed instead. For a failing test, run the check before and after the fix.
@@ -54,17 +54,29 @@ without the five-minute cache delay. The tables show the actual cache state
 on the first request. The preliminary runs used the original checkout and
 are not part of the matched comparison.
 
+## Test the skill name
+
+Use the procedure below, but compare `clojure-repl-feedback` with `cljdev`
+instead of switching descriptions. In each run, match the `name` field,
+skill directory and `.psi/skills/` link. Keep the description, instructions
+and project tasks identical. Check that each fresh process lists the skill
+once with the expected name and path.
+
+Report runs with at least one check separately from the fraction of edits
+checked. An agent can discover the command but still batch several edits.
+
 ## Measure both loops
 
 Use the same two tasks and the [benchmark procedure](README.md). Keep the
 original prompts, fixtures and independent acceptance checks. Do not mention
 either command in the prompts. Record these trials separately from A and B.
 
-Compare two copies of the same checkout with `bb verify` available in both.
-Use the skill from `e7ab4c4` as the control and the current skill for the
-other run. In a temporary clone, switch only `skills/clojure-repl-feedback/SKILL.md`
-and commit the switch before preparing the fixture. Alternate the order as
-above. Start a fresh psi process and confirm the description for each run.
+Use a temporary clone with `bb verify` available in both runs. Compare
+`skills/cljdev/SKILL.md` with the control from
+`e7ab4c4:skills/clojure-repl-feedback/SKILL.md`. Set `name: cljdev` in the
+control and use the same path for both. Commit each switch before you
+prepare the fixture. Alternate the order as above. Start a fresh psi
+process and confirm the description for each run.
 
 Inspect the agent's tool calls in order, including commands in the same shell
 call. Do not count checks from the measuring session. Record for each run:
