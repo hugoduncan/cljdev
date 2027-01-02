@@ -1,8 +1,12 @@
 # Working state
 
+[CLJDEV-D38](../systura/decisions/cljdev/decisions/CLJDEV-D38-state-when-and-why-to-use-cljdev.md):
+The skill description now starts with when and why to use cljdev. For a
+description-only trial, use `423eeec` as the control. Keep the skill name
+and the availability of the installed CLI the same in both conditions.
+
 [CLJDEV-D37](../systura/decisions/cljdev/decisions/CLJDEV-D37-name-the-skill-cljdev.md):
-The skill is now `cljdev`. A fresh ψ process lists it once with the same
-description. The [name comparison](../benchmarks/skill-use.md#test-the-skill-name)
+The rename to `cljdev` did not change the description. The [name comparison](../benchmarks/skill-use.md#test-the-skill-name)
 has not run. Earlier trials used `clojure-repl-feedback`.
 
 [Development loop experiment](../benchmarks/loops-2026-12-31/plan.md):

@@ -1,6 +1,6 @@
 ---
 name: cljdev
-description: After each Clojure or Babashka code or test change, run `bb cljdev check` from the project root (or `cljdev check` if installed). For a failing test, run the check before and after the fix. Finish with `bb verify` if the project defines it, otherwise run the project's full checks.
+description: Use cljdev whenever you write, debug or refactor Clojure or Babashka code or tests. It reuses a REPL to run the nearest tests without waiting for the full suite. From the project root, run `bb cljdev check` (or `cljdev check` if installed) before fixing a failing test and after every edit. Finish with `bb verify` if defined. Otherwise, run the project's full checks.
 ---
 
 # cljdev

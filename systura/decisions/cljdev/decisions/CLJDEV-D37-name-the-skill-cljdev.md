@@ -14,7 +14,7 @@ The name agents see in the skill list.
 ## Chosen alternative
 
 Use `cljdev` for the skill name, its directory and the ψ project link.
-Keep the description and the commands unchanged.
+Keep the description and the commands unchanged for the rename.
 
 ## Rationale
 

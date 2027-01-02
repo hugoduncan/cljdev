@@ -27,6 +27,7 @@ CLJDEV-D34	cljdev	Let the Project Define bb verify	systura/decisions/cljdev/deci
 CLJDEV-D35	cljdev	Report What to Do After a Check	systura/decisions/cljdev/decisions/CLJDEV-D35-report-what-to-do-after-a-check.md
 CLJDEV-D36	cljdev	Use the Shared Verification Helper	systura/decisions/cljdev/decisions/CLJDEV-D36-use-the-shared-verification-helper.md
 CLJDEV-D37	cljdev	Name the Skill cljdev	systura/decisions/cljdev/decisions/CLJDEV-D37-name-the-skill-cljdev.md
+CLJDEV-D38	cljdev	State When and Why to Use cljdev	systura/decisions/cljdev/decisions/CLJDEV-D38-state-when-and-why-to-use-cljdev.md
 CLJDEV-D4	cljdev	Adopt Project Tooling Setup	systura/decisions/cljdev/decisions/CLJDEV-D4-adopt-project-tooling-setup.md
 CLJDEV-D5	cljdev	Use a Polylith Layout	systura/decisions/cljdev/decisions/CLJDEV-D5-use-a-polylith-layout.md
 CLJDEV-D6	cljdev	Start the Project REPL with Development Paths	systura/decisions/cljdev/decisions/CLJDEV-D6-start-the-project-repl-with-development-paths.md

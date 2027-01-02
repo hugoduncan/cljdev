@@ -50,6 +50,7 @@ repository. The definitions are authoritative; this page is navigation.
 - [CLJDEV-D35 Report What to Do After a Check](decisions/CLJDEV-D35-report-what-to-do-after-a-check.md)
 - [CLJDEV-D36 Use the Shared Verification Helper](decisions/CLJDEV-D36-use-the-shared-verification-helper.md)
 - [CLJDEV-D37 Name the Skill cljdev](decisions/CLJDEV-D37-name-the-skill-cljdev.md)
+- [CLJDEV-D38 State When and Why to Use cljdev](decisions/CLJDEV-D38-state-when-and-why-to-use-cljdev.md)
 
 ## Retired choices
 
